@@ -171,3 +171,25 @@ begin
     alter publication supabase_realtime add table public.notifications;
   end if;
 end $$;
+
+-- Ao aprovar/rejeitar um pedido, actualizar o selo público e avisar o membro.
+create or replace function public.apply_agape_verification_review()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status is distinct from old.status and new.status in ('approved','rejected') then
+    update public.member_profiles
+      set is_verified = (new.status = 'approved')
+      where user_id = new.user_id;
+    perform public.create_agape_notification(
+      new.user_id, new.reviewed_by, 'verification',
+      case when new.status = 'approved' then 'Perfil verificado' else 'Verificação não aprovada' end,
+      case when new.status = 'approved' then 'O teu perfil recebeu o selo de verificação.' else 'O teu pedido de verificação foi analisado. Podes consultar a equipa para mais informações.' end,
+      '/verificacao'
+    );
+    new.reviewed_at := coalesce(new.reviewed_at, now());
+  end if;
+  return new;
+end; $$;
+drop trigger if exists agape_verification_review on public.verification_requests;
+create trigger agape_verification_review before update of status on public.verification_requests
+for each row execute function public.apply_agape_verification_review();
