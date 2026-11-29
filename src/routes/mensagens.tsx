@@ -1,13 +1,13 @@
 import {createFileRoute,redirect} from "@tanstack/react-router";
 import {useEffect,useMemo,useRef,useState,type FormEvent} from "react";
-import {MessageCircle,Send,Check,X,ShieldAlert,Search,ArrowLeft,ShieldCheck,Smile,MoreVertical} from "lucide-react";
+import {MessageCircle,Send,Check,CheckCheck,X,ShieldAlert,Search,ArrowLeft,ShieldCheck,Smile,MoreVertical} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
 
 export const Route=createFileRoute("/mensagens")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Mensagens — ÁGAPE"},{name:"description",content:"Conversas privadas entre membros da comunidade Ágape."}]}),component:Messages});
 type Req={id:string;sender_id:string;receiver_id:string;initial_message:string;status:string;updated_at?:string;created_at?:string};
-type Msg={id:string;request_id:string;sender_id:string;body:string;created_at:string};
+type Msg={id:string;request_id:string;sender_id:string;body:string;created_at:string;read_at?:string|null};
 type Person={user_id:string;display_name:string;photo_path?:string|null};
 
 function Messages(){
@@ -54,13 +54,14 @@ function Messages(){
   const {data,error:messageError}=await supabase.from("messages").select("*").eq("request_id",active.id).order("created_at");
   if(messageError){setError("Não foi possível carregar as mensagens.");return;}
   setMessages((data??[]) as Msg[]);
+  if(user)await (supabase.rpc as any)("mark_conversation_messages_read",{p_request_id:active.id});
  }
  useEffect(()=>{
   setMessages([]);
   if(!active||active.status!=="accepted")return;
   void loadMessages();
   const channel=supabase.channel("agape-chat-"+active.id)
-   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"request_id=eq."+active.id},()=>{void loadMessages();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"messages",filter:"request_id=eq."+active.id},()=>{void loadMessages();})
    .subscribe();
   return()=>{void supabase.removeChannel(channel);};
  },[selected,requests.length]);
@@ -104,7 +105,7 @@ function Messages(){
      <header className="flex items-center gap-3 border-b bg-background/95 px-3 py-3 sm:px-5"><Button variant="ghost" size="icon" className="md:hidden" onClick={()=>setMobileChat(false)} aria-label="Voltar às conversas"><ArrowLeft size={19}/></Button><div className="size-11 shrink-0 overflow-hidden rounded-full ring-1 ring-border">{avatar(partnerPerson)}</div><div className="min-w-0 flex-1"><p className="truncate font-semibold">{partnerPerson?.display_name??"Membro Ágape"}</p><p className="flex items-center gap-1 text-xs text-emerald-800"><ShieldCheck size={12}/> Conversa privada · Match confirmado</p></div><Button variant="ghost" size="icon" aria-label="Informações de segurança" title="Mantém uma conversa respeitosa"><MoreVertical size={18}/></Button></header>
      <div className="flex flex-1 flex-col gap-4 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-50/70 via-background to-background p-4 sm:p-6">
       <div className="mx-auto max-w-sm rounded-2xl border bg-card/90 px-4 py-3 text-center shadow-sm"><ShieldCheck className="mx-auto text-emerald-800" size={20}/><p className="mt-2 text-xs font-semibold">Um espaço para conhecer com respeito</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Sê autêntico, respeita os limites e não partilhes dados financeiros ou códigos pessoais.</p></div>
-      {messages.map((m,i)=>{const own=m.sender_id===user?.id;const samePrevious=i>0&&messages[i-1].sender_id===m.sender_id;return <div key={m.id} className={"flex w-full "+(own?"justify-end":"justify-start")}><div className={"max-w-[86%] sm:max-w-[72%] "+(samePrevious?"":"pt-1")}><div className={"rounded-2xl px-4 py-3 shadow-sm "+(own?"rounded-br-md bg-emerald-800 text-white":"rounded-bl-md border bg-card text-foreground")}><p className="whitespace-pre-wrap break-words text-sm leading-6">{m.body}</p><p className={"mt-1 text-right text-[10px] "+(own?"text-emerald-100/80":"text-muted-foreground")}>{time(m.created_at)}</p></div></div></div>;})}
+      {messages.map((m,i)=>{const own=m.sender_id===user?.id;const samePrevious=i>0&&messages[i-1].sender_id===m.sender_id;return <div key={m.id} className={"flex w-full "+(own?"justify-end":"justify-start")}><div className={"max-w-[86%] sm:max-w-[72%] "+(samePrevious?"":"pt-1")}><div className={"rounded-2xl px-4 py-3 shadow-sm "+(own?"rounded-br-md bg-emerald-800 text-white":"rounded-bl-md border bg-card text-foreground")}><p className="whitespace-pre-wrap break-words text-sm leading-6">{m.body}</p><p className={"mt-1 text-right text-[10px] "+(own?"text-emerald-100/80":"text-muted-foreground")}>{time(m.created_at)} {own&&<span className="ml-1 inline-flex align-middle" title={m.read_at?"Lida":"Enviada"}>{m.read_at?<CheckCheck size={12}/>:<Check size={12}/>}</span>}</p></div></div></div>;})}
       {messages.length===0&&<div className="my-auto text-center"><div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-900"><MessageCircle size={27}/></div><h3 className="mt-4 font-semibold">Começa uma boa conversa</h3><p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">Uma pergunta sincera pode ser o início de uma história bonita.</p></div>}
       <div ref={endRef}/>
      </div>
