@@ -40,13 +40,15 @@ function Feed(){
   const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const reactionCount:Record<string,Record<string,number>>={};const ownReactions:Record<string,string>={};const people:Record<string,Member>={};
   if(list.length){
    const ids=list.map(p=>p.id);
-   const [commentResult,likeResult]=await Promise.all([
+   const [commentResult,likeResult,reactionResult]=await Promise.all([
     supabase.from("post_comments").select("*").in("post_id",ids).order("created_at"),
-    supabase.from("post_likes").select("post_id,user_id").in("post_id",ids)
+    supabase.from("post_likes").select("post_id,user_id").in("post_id",ids),
+    supabase.from("post_reactions").select("post_id,user_id,reaction").in("post_id",ids)
    ]);
-   if(commentResult.error||likeResult.error)throw new Error("Não foi possível carregar os comentários e gostos.");
+   if(commentResult.error||likeResult.error||reactionResult.error)throw new Error("Não foi possível carregar comentários e reacções. Confirma a migração de reacções no Supabase.");
    (commentResult.data??[]).forEach(c=>{grouped[c.post_id]=[...(grouped[c.post_id]??[]),c];});
-   (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;if(x.user_id===user?.id)own.push(x.post_id);});\n   (reactionResult.data??[]).forEach(x=>{reactionCount[x.post_id]??={};reactionCount[x.post_id][x.reaction]=(reactionCount[x.post_id][x.reaction]??0)+1;if(x.user_id===user?.id)ownReactions[x.post_id]=x.reaction;});
+   (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;if(x.user_id===user?.id)own.push(x.post_id);});
+   (reactionResult.data??[]).forEach(x=>{reactionCount[x.post_id]??={};reactionCount[x.post_id][x.reaction]=(reactionCount[x.post_id][x.reaction]??0)+1;if(x.user_id===user?.id)ownReactions[x.post_id]=x.reaction;});
    const authorIds=[...new Set([...list.map(p=>p.author_id),...(commentResult.data??[]).map(c=>c.author_id)])];
    const memberResult=await supabase.from("member_profiles").select("user_id,display_name,denomination,photo_path").in("user_id",authorIds);
    if(memberResult.error)throw new Error("Não foi possível carregar os autores das publicações.");
