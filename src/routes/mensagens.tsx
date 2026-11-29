@@ -1,6 +1,6 @@
 import {createFileRoute,redirect} from "@tanstack/react-router";
 import {useEffect,useMemo,useRef,useState,type FormEvent} from "react";
-import {MessageCircle,Send,Check,CheckCheck,X,ShieldAlert,Search,ArrowLeft,ShieldCheck,Smile,MoreVertical,Paperclip} from "lucide-react";
+import {MessageCircle,Send,Check,CheckCheck,X,ShieldAlert,Search,ArrowLeft,ShieldCheck,Smile,MoreVertical,Paperclip,Mic,Square} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
@@ -17,7 +17,7 @@ function Messages(){
  const [selected,setSelected]=useState("");
  const [messages,setMessages]=useState<Msg[]>([]);
  const [body,setBody]=useState("");
- const [attachment,setAttachment]=useState<File|null>(null);
+ const [attachment,setAttachment]=useState<File|null>(null);\n const [recording,setRecording]=useState(false);\n const recorderRef=useRef<MediaRecorder|null>(null);\n const streamRef=useRef<MediaStream|null>(null);\n const audioChunksRef=useRef<Blob[]>([]);
  const [search,setSearch]=useState("");
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
@@ -69,6 +69,18 @@ function Messages(){
  },[selected,requests.length]);
  useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth",block:"end"});},[messages.length,selected]);
 
+ async function startRecording(){
+  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setError("Este navegador não suporta gravação de áudio. Podes anexar um áudio já gravado.");return;}
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   streamRef.current=stream;audioChunksRef.current=[];
+   const recorder=new MediaRecorder(stream);recorderRef.current=recorder;
+   recorder.ondataavailable=event=>{if(event.data.size>0)audioChunksRef.current.push(event.data);};
+   recorder.onstop=()=>{const blob=new Blob(audioChunksRef.current,{type:recorder.mimeType||"audio/webm"});const ext=(recorder.mimeType||"audio/webm").includes("mp4")?"m4a":"webm";const file=new File([blob],"nota-de-voz."+ext,{type:recorder.mimeType||"audio/webm"});if(file.size>20*1024*1024){setError("A nota de voz ultrapassa 20 MB.");}else setAttachment(file);stream.getTracks().forEach(track=>track.stop());streamRef.current=null;setRecording(false);};
+   recorder.start();setRecording(true);setError("");
+  }catch{setError("Não foi possível aceder ao microfone. Verifica as permissões do navegador.");}
+ }
+ function stopRecording(){if(recorderRef.current&&recorderRef.current.state!=="inactive")recorderRef.current.stop();}
  async function send(e:FormEvent){
   e.preventDefault();if(!active||!user||(!body.trim()&&!attachment)||busy)return;
   if(attachment&&attachment.size>20*1024*1024){setError("O anexo não pode ultrapassar 20 MB.");return;}
@@ -126,7 +138,7 @@ function Messages(){
       {messages.length===0&&<div className="my-auto text-center"><div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-900"><MessageCircle size={27}/></div><h3 className="mt-4 font-semibold">Começa uma boa conversa</h3><p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">Uma pergunta sincera pode ser o início de uma história bonita.</p></div>}
       <div ref={endRef}/>
      </div>
-     <form onSubmit={send} className="border-t bg-background p-3 sm:p-4"><div className="flex items-end gap-2 rounded-2xl border bg-muted/40 p-2 focus-within:border-emerald-700/50"><div className="hidden items-center pl-1 text-muted-foreground sm:flex"><Smile size={19}/></div><label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" title="Anexar fotografia ou áudio"><Paperclip size={18}/><input type="file" accept="image/jpeg,image/png,image/webp,audio/*" className="sr-only" disabled={busy} onChange={e=>setAttachment(e.target.files?.[0]??null)}/></label><textarea aria-label="Escrever mensagem" rows={1} className="max-h-28 min-h-10 min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground" value={body} onChange={e=>setBody(e.target.value)} maxLength={4000} placeholder="Escreve uma mensagem…"/><Button type="submit" size="icon" className="size-10 shrink-0 rounded-xl bg-emerald-800 hover:bg-emerald-900" disabled={busy||(!body.trim()&&!attachment)} aria-label="Enviar mensagem">{busy?<span className="text-xs">…</span>:<Send size={17}/>}</Button></div>{attachment&&<div className="mt-2 flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-xs"><span className="truncate">{attachment.name}</span><button type="button" onClick={()=>setAttachment(null)} aria-label="Remover anexo"><X size={14}/></button></div>}<p className="mt-2 px-1 text-[10px] text-muted-foreground">Fotografias e áudios até 20 MB · As mensagens passam por moderação de segurança.</p></form>
+     <form onSubmit={send} className="border-t bg-background p-3 sm:p-4"><div className="flex items-end gap-2 rounded-2xl border bg-muted/40 p-2 focus-within:border-emerald-700/50"><div className="hidden items-center pl-1 text-muted-foreground sm:flex"><Smile size={19}/></div><label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" title="Anexar fotografia ou áudio"><Paperclip size={18}/><input type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/x-m4a" className="sr-only" disabled={busy||recording} onChange={e=>setAttachment(e.target.files?.[0]??null)}/></label><Button type="button" size="icon" variant={recording?"destructive":"ghost"} className="size-10 shrink-0" disabled={busy} onClick={()=>recording?stopRecording():void startRecording()} aria-label={recording?"Parar gravação":"Gravar nota de voz"} title={recording?"Parar gravação":"Gravar nota de voz"}>{recording?<Square size={16}/>:<Mic size={18}/>}</Button><textarea aria-label="Escrever mensagem" rows={1} className="max-h-28 min-h-10 min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground" value={body} onChange={e=>setBody(e.target.value)} maxLength={4000} placeholder="Escreve uma mensagem…"/><Button type="submit" size="icon" className="size-10 shrink-0 rounded-xl bg-emerald-800 hover:bg-emerald-900" disabled={busy||(!body.trim()&&!attachment)} aria-label="Enviar mensagem">{busy?<span className="text-xs">…</span>:<Send size={17}/>}</Button></div>{attachment&&<div className="mt-2 flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-xs"><span className="truncate">{attachment.name}</span><button type="button" onClick={()=>setAttachment(null)} aria-label="Remover anexo"><X size={14}/></button></div>}<p className="mt-2 px-1 text-[10px] text-muted-foreground">Fotografias e notas de voz até 20 MB · As mensagens passam por moderação de segurança.</p></form>
     </>:<div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center"><div className="grid size-20 place-items-center rounded-3xl bg-emerald-50 text-emerald-900"><MessageCircle size={34}/></div><h2 className="mt-5 text-xl font-semibold">As conversas começam com uma conexão</h2><p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Quando duas pessoas demonstram interesse mútuo e confirmam o Match, podem conversar aqui em privado.</p><p className="mt-5 inline-flex items-center gap-2 text-xs text-emerald-800"><ShieldCheck size={14}/> Respeito, fé e segurança em primeiro lugar</p></div>}
    </div>
   </div>
