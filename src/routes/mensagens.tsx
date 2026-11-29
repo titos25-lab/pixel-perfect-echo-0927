@@ -17,7 +17,11 @@ function Messages(){
  const [selected,setSelected]=useState("");
  const [messages,setMessages]=useState<Msg[]>([]);
  const [body,setBody]=useState("");
- const [attachment,setAttachment]=useState<File|null>(null);\n const [recording,setRecording]=useState(false);\n const recorderRef=useRef<MediaRecorder|null>(null);\n const streamRef=useRef<MediaStream|null>(null);\n const audioChunksRef=useRef<Blob[]>([]);
+ const [attachment,setAttachment]=useState<File|null>(null);
+ const [recording,setRecording]=useState(false);
+ const recorderRef=useRef<MediaRecorder|null>(null);
+ const streamRef=useRef<MediaStream|null>(null);
+ const audioChunksRef=useRef<Blob[]>([]);
  const [search,setSearch]=useState("");
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
