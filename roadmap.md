@@ -1,3 +1,9 @@
+# Melhorias AGP
+
+- [ ] Publicar fotografias no feed e confirmar que permanecem após recarregar.
+- [ ] Abrir o feed primeiro e manter a descoberta de pessoas acessível.
+- [ ] Guardar e recuperar os dados pessoais com confirmação visível.
+
 # LigaPro MZ
 
 - [ ] Pedido actual: corrigir o registo, criação automática do perfil e confirmação por email.

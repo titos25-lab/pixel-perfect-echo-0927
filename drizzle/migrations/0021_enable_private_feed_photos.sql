@@ -1,0 +1,5 @@
+ALTER TABLE public.posts DROP CONSTRAINT posts_body_check;
+ALTER TABLE public.posts ADD CONSTRAINT posts_content_check CHECK (char_length(body) <= 3000 AND (char_length(btrim(body)) >= 1 OR nullif(btrim(image_url), '') IS NOT NULL));
+CREATE POLICY feed_photos_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'agape-post-media' AND (storage.foldername(name))[1] = (select auth.uid())::text);
+CREATE POLICY feed_photos_read ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'agape-post-media' AND ((storage.foldername(name))[1] = (select auth.uid())::text OR EXISTS (SELECT 1 FROM public.posts WHERE posts.image_url = 'storage:' || storage.objects.name)));
+CREATE POLICY feed_photos_delete ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'agape-post-media' AND (storage.foldername(name))[1] = (select auth.uid())::text);
