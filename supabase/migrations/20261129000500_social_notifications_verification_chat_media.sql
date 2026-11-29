@@ -164,3 +164,12 @@ begin
   alter publication supabase_realtime add table public.notifications;
  end if;
 end $$;
+
+-- These SECURITY DEFINER helpers are only callable by their table triggers.
+revoke all on function public.agape_notify(uuid,uuid,text,text,text,text) from public, anon, authenticated;
+revoke all on function public.agape_notify_follow() from public, anon, authenticated;
+revoke all on function public.agape_notify_connection() from public, anon, authenticated;
+revoke all on function public.agape_notify_message() from public, anon, authenticated;
+revoke all on function public.agape_notify_comment() from public, anon, authenticated;
+revoke all on function public.agape_notify_reaction() from public, anon, authenticated;
+revoke all on function public.agape_apply_verification_decision() from public, anon, authenticated;
