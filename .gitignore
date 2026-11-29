@@ -1,3 +1,5 @@
+.env
+.env.*
 # Environment variables and local secrets
 *.local
 .dev.vars
