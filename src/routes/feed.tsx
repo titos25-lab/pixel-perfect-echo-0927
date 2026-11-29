@@ -11,6 +11,8 @@ type Post={id:string;author_id:string;body:string;image_url:string|null;created_
 type Member={user_id:string;display_name:string;denomination:string;photo_path:string|null};
 type Comment={id:string;post_id:string;author_id:string;body:string;created_at:string};
 type CouplePost={id:string;couple_label:string;body:string;created_at:string};
+type Reaction={id:string;post_id:string;user_id:string;reaction:"love"|"pray"|"haha"|"wow"|"sad"|"applause"};
+const reactionOptions=[{key:"love",emoji:"❤️",label:"Adoro"},{key:"pray",emoji:"🙏",label:"Amém"},{key:"haha",emoji:"😂",label:"Haha"},{key:"wow",emoji:"😮",label:"Uau"},{key:"sad",emoji:"😢",label:"Triste"},{key:"applause",emoji:"👏",label:"Apoio"}] as const;
 
 function Feed(){
  const {user}=useAuth();
@@ -19,7 +21,7 @@ function Feed(){
  const [members,setMembers]=useState<Record<string,Member>>({});
  const [body,setBody]=useState("");const [photo,setPhoto]=useState<File|null>(null);const [preview,setPreview]=useState("");
  const [comments,setComments]=useState<Record<string,Comment[]>>({});const [drafts,setDrafts]=useState<Record<string,string>>({});
- const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);
+ const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);const [reactions,setReactions]=useState<Record<string,Record<string,number>>>({});const [myReactions,setMyReactions]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [actionBusy,setActionBusy]=useState("");
  const [error,setError]=useState("");const [notice,setNotice]=useState("");
  async function load(){
@@ -35,7 +37,7 @@ function Feed(){
    if(error)throw new Error("Não foi possível carregar uma fotografia. Actualiza o feed.");
    return {...p,photoUrl:data.signedUrl};
   }));
-  const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const people:Record<string,Member>={};
+  const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const reactionCount:Record<string,Record<string,number>>={};const ownReactions:Record<string,string>={};const people:Record<string,Member>={};
   if(list.length){
    const ids=list.map(p=>p.id);
    const [commentResult,likeResult]=await Promise.all([
@@ -44,13 +46,13 @@ function Feed(){
    ]);
    if(commentResult.error||likeResult.error)throw new Error("Não foi possível carregar os comentários e gostos.");
    (commentResult.data??[]).forEach(c=>{grouped[c.post_id]=[...(grouped[c.post_id]??[]),c];});
-   (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;if(x.user_id===user?.id)own.push(x.post_id);});
+   (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;if(x.user_id===user?.id)own.push(x.post_id);});\n   (reactionResult.data??[]).forEach(x=>{reactionCount[x.post_id]??={};reactionCount[x.post_id][x.reaction]=(reactionCount[x.post_id][x.reaction]??0)+1;if(x.user_id===user?.id)ownReactions[x.post_id]=x.reaction;});
    const authorIds=[...new Set([...list.map(p=>p.author_id),...(commentResult.data??[]).map(c=>c.author_id)])];
    const memberResult=await supabase.from("member_profiles").select("user_id,display_name,denomination,photo_path").in("user_id",authorIds);
    if(memberResult.error)throw new Error("Não foi possível carregar os autores das publicações.");
    (memberResult.data??[]).forEach(p=>{people[p.user_id]=p;});
   }
-  setPosts(list);setCouplePosts(coupleResult.data??[]);setComments(grouped);setLikes(count);setLiked(own);setMembers(people);
+  setPosts(list);setCouplePosts(coupleResult.data??[]);setComments(grouped);setLikes(count);setLiked(own);setReactions(reactionCount);setMyReactions(ownReactions);setMembers(people);
  }
  async function refresh(){setLoading(true);setError("");try{await load();}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar o feed.");}finally{setLoading(false);}}
  useEffect(()=>{if(user)void refresh();},[user?.id]);
@@ -78,6 +80,18 @@ function Feed(){
   if(!user||actionBusy)return;setActionBusy(id);setError("");
   try{const result=liked.includes(id)?await supabase.from("post_likes").delete().eq("post_id",id).eq("user_id",user.id):await supabase.from("post_likes").insert({post_id:id,user_id:user.id});if(result.error)throw new Error("Não foi possível actualizar o gosto.");await load();}catch(err){setError(err instanceof Error?err.message:"Tenta novamente.");}finally{setActionBusy("");}
  }
+ async function toggleReaction(postId:string,reaction:string){
+  if(!user||actionBusy)return;setActionBusy(postId);setError("");
+  try{
+   const current=myReactions[postId];
+   const result=current===reaction
+    ?await supabase.from("post_reactions").delete().eq("post_id",postId).eq("user_id",user.id)
+    :await supabase.from("post_reactions").upsert({post_id:postId,user_id:user.id,reaction},{onConflict:"post_id,user_id"});
+   if(result.error)throw new Error("Não foi possível guardar a reacção.");
+   await load();
+  }catch(err){setError(err instanceof Error?err.message:"Tenta novamente.");}
+  finally{setActionBusy("");}
+ }
  async function comment(postId:string){
   const draft=drafts[postId]?.trim();if(!user||!draft||actionBusy)return;setActionBusy(postId);setError("");
   try{const {error}=await supabase.from("post_comments").insert({post_id:postId,author_id:user.id,body:draft});if(error)throw new Error("Não foi possível comentar. Tenta novamente.");setDrafts(old=>({...old,[postId]:""}));await load();}catch(err){setError(err instanceof Error?err.message:"Tenta novamente.");}finally{setActionBusy("");}
@@ -103,7 +117,7 @@ function Feed(){
     <div className="flex items-center gap-3 p-4"><Link to="/membro/$id" params={{id:p.author_id}} aria-label="Ver perfil do autor" className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-positive-soft font-semibold text-positive">{member?.photo_path?<img src={supabase.storage.from("agape-member-photos").getPublicUrl(member.photo_path).data.publicUrl} alt="" className="size-10 object-cover"/>:(member?.display_name??"M").slice(0,1).toUpperCase()}</Link><div className="min-w-0"><p className="break-words text-sm font-semibold">{member?.display_name??"Membro Ágape"}</p><p className="text-xs text-muted-foreground">{member?.denomination??"Comunidade cristã"} · {new Date(p.created_at).toLocaleString("pt-MZ")}</p></div>{p.author_id===user?.id&&<Button className="ml-auto shrink-0" variant="ghost" size="icon" aria-label="Remover publicação" disabled={Boolean(actionBusy)} onClick={()=>void removePost(p)}><Trash2 size={16}/></Button>}</div>
     {p.photoUrl&&<img src={p.photoUrl} alt="Fotografia da publicação" loading="lazy" className="max-h-[620px] w-full bg-muted object-contain"/>}
     {p.body&&<p className="whitespace-pre-wrap break-words px-4 pt-4 text-sm leading-7">{p.body}</p>}
-    <div className="px-4 pb-4 pt-4"><div className="flex flex-wrap items-center gap-3 border-t pt-3"><Button variant="ghost" size="sm" aria-pressed={liked.includes(p.id)} disabled={Boolean(actionBusy)} onClick={()=>void toggleLike(p.id)} className={liked.includes(p.id)?"text-positive":"text-muted-foreground"}><Heart size={17} fill={liked.includes(p.id)?"currentColor":"none"}/>{likes[p.id]??0} gosto(s)</Button><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><MessageCircle size={17}/>{comments[p.id]?.length??0} comentários</span></div>
+    <div className="px-4 pb-4 pt-4"><div className="border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-medium text-muted-foreground">Reage a esta publicação</span><span className="text-xs text-muted-foreground">{Object.values(reactions[p.id]??{}).reduce((a,b)=>a+b,0)} reacções · {comments[p.id]?.length??0} comentários</span></div><div className="mt-2 flex flex-wrap items-center gap-1">{reactionOptions.map(option=><button key={option.key} type="button" title={option.label} aria-label={option.label+", "+(reactions[p.id]?.[option.key]??0)} aria-pressed={myReactions[p.id]===option.key} disabled={Boolean(actionBusy)} onClick={()=>void toggleReaction(p.id,option.key)} className={"inline-flex items-center gap-1 rounded-full px-2.5 py-2 text-sm transition hover:bg-muted disabled:opacity-50 "+(myReactions[p.id]===option.key?"bg-positive-soft ring-1 ring-positive":"bg-muted/40")}><span className="text-lg">{option.emoji}</span><span className="text-xs tabular-nums">{reactions[p.id]?.[option.key]??0}</span></button>)}<Button variant="ghost" size="sm" aria-pressed={liked.includes(p.id)} disabled={Boolean(actionBusy)} onClick={()=>void toggleLike(p.id)} className={liked.includes(p.id)?"ml-auto text-positive":"ml-auto text-muted-foreground"}><Heart size={16} fill={liked.includes(p.id)?"currentColor":"none"}/>{likes[p.id]??0}</Button></div><div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><MessageCircle size={16}/>{comments[p.id]?.length??0} comentários</div></div>
      <div className="mt-3 space-y-2">{(comments[p.id]??[]).map(c=><p key={c.id} className="break-words rounded-md bg-muted/50 px-3 py-2 text-sm"><strong>{members[c.author_id]?.display_name??"Membro"}:</strong> {c.body}</p>)}</div>
      <div className="mt-3 flex gap-2"><input aria-label="Comentário" className="min-w-0 flex-1 rounded-md border bg-background px-3 text-sm" value={drafts[p.id]??""} onChange={e=>setDrafts(old=>({...old,[p.id]:e.target.value}))} maxLength={1500} placeholder="Escreve um comentário…"/><Button size="sm" variant="outline" disabled={Boolean(actionBusy)||!drafts[p.id]?.trim()} onClick={()=>void comment(p.id)}>Comentar</Button></div>
     </div>
