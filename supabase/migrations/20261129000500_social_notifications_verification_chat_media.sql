@@ -61,7 +61,7 @@ create policy "Members submit verification request" on public.verification_reque
 drop policy if exists "Members read own verification requests" on public.verification_requests;
 create policy "Members read own verification requests" on public.verification_requests for select to authenticated using(auth.uid()=user_id or public.has_role(_user_id => auth.uid(), _role => 'admin'::public.app_role));
 drop policy if exists "Admins review verification requests" on public.verification_requests;
-create policy "Admins review verification requests" on public.verification_requests for update to authenticated using(public.has_role(auth.uid(),'admin')) with check(public.has_role(auth.uid(),'admin'));
+create policy "Admins review verification requests" on public.verification_requests for update to authenticated using(public.has_role(_user_id => auth.uid(), _role => 'admin'::public.app_role)) with check(public.has_role(_user_id => auth.uid(), _role => 'admin'::public.app_role));
 create index if not exists notifications_recipient_created_idx on public.notifications(recipient_id,created_at desc);
 create index if not exists follows_followed_idx on public.member_follows(followed_id);
 create index if not exists verification_user_created_idx on public.verification_requests(user_id,created_at desc);
