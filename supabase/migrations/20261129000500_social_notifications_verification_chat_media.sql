@@ -135,3 +135,32 @@ begin
 end; $$;
 drop trigger if exists agape_reaction_notification on public.post_reactions;
 create trigger agape_reaction_notification after insert on public.post_reactions for each row execute function public.agape_notify_reaction();
+
+-- Prevent multiple simultaneous pending verification requests per member.
+create unique index if not exists verification_one_pending_per_user
+on public.verification_requests(user_id) where status='pending';
+-- Apply verified badge only after an administrator approves a request.
+create or replace function public.agape_apply_verification_decision()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+ if new.status is distinct from old.status and new.status in ('approved','rejected') then
+  if new.status='approved' then
+   update public.member_profiles set is_verified=true,updated_at=now() where user_id=new.user_id;
+   perform public.agape_notify(new.user_id,null,'system','Perfil verificado','A equipa Ágape aprovou a tua verificação.','/verificacao');
+  else
+   perform public.agape_notify(new.user_id,null,'system','Verificação não aprovada','O teu pedido não foi aprovado. Podes consultar a equipa Ágape.','/verificacao');
+  end if;
+ end if;
+ return new;
+end; $$;
+drop trigger if exists agape_verification_decision on public.verification_requests;
+create trigger agape_verification_decision after update of status on public.verification_requests
+for each row execute function public.agape_apply_verification_decision();
+-- Enable live notification delivery when the Supabase Realtime publication exists.
+do $$
+begin
+ if exists(select 1 from pg_publication where pubname='supabase_realtime')
+ and not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='notifications') then
+  alter publication supabase_realtime add table public.notifications;
+ end if;
+end $$;
