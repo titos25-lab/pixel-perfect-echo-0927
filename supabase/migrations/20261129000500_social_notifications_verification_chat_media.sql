@@ -96,12 +96,17 @@ create trigger agape_follow_notification after insert on public.member_follows f
 create or replace function public.agape_notify_connection() returns trigger language plpgsql security definer set search_path=public as $$
 declare actor uuid;
 begin
- if tg_op='INSERT' then actor:=new.sender_id; perform public.agape_notify(new.receiver_id,actor,'connection','Novo pedido de conexão','Alguém quer conhecer-te no Ágape.','/mensagens'); end if;
- if tg_op='UPDATE' and old.status is distinct from new.status and new.status='accepted' then
-  actor:=new.receiver_id; perform public.agape_notify(new.sender_id,actor,'connection','Conexão aceite','O teu pedido foi aceite. Já podem conversar.','/mensagens');
+ if tg_op='INSERT' then
+  actor:=new.sender_id;
+  perform public.agape_notify(new.receiver_id,actor,'connection','Novo pedido de conexão','Alguém quer conhecer-te no Ágape.','/mensagens');
+ elsif tg_op='UPDATE' then
+  if old.status is distinct from new.status and new.status='accepted' then
+   actor:=new.receiver_id;
+   perform public.agape_notify(new.sender_id,actor,'connection','Conexão aceite','O teu pedido foi aceite. Já podem conversar.','/mensagens');
+  end if;
  end if;
  return new;
-end; $$;
+end; $;
 drop trigger if exists agape_connection_notification on public.connection_requests;
 drop trigger if exists agape_connection_accepted_notification on public.connection_requests;
 create trigger agape_connection_notification after insert on public.connection_requests for each row execute function public.agape_notify_connection();
