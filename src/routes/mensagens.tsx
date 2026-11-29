@@ -1,13 +1,13 @@
 import {createFileRoute,redirect} from "@tanstack/react-router";
 import {useEffect,useMemo,useRef,useState,type FormEvent} from "react";
-import {MessageCircle,Send,Check,CheckCheck,X,ShieldAlert,Search,ArrowLeft,ShieldCheck,Smile,MoreVertical} from "lucide-react";
+import {MessageCircle,Send,Check,CheckCheck,X,ShieldAlert,Search,ArrowLeft,ShieldCheck,Smile,MoreVertical,Paperclip} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
 
 export const Route=createFileRoute("/mensagens")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Mensagens — ÁGAPE"},{name:"description",content:"Conversas privadas entre membros da comunidade Ágape."}]}),component:Messages});
 type Req={id:string;sender_id:string;receiver_id:string;initial_message:string;status:string;updated_at?:string;created_at?:string};
-type Msg={id:string;request_id:string;sender_id:string;body:string;created_at:string;read_at?:string|null};
+type Msg={id:string;request_id:string;sender_id:string;body:string;created_at:string;read_at?:string|null;media_path?:string|null;media_type?:"image"|"audio"|null;mediaUrl?:string|null};
 type Person={user_id:string;display_name:string;photo_path?:string|null};
 
 function Messages(){
@@ -17,6 +17,7 @@ function Messages(){
  const [selected,setSelected]=useState("");
  const [messages,setMessages]=useState<Msg[]>([]);
  const [body,setBody]=useState("");
+ const [attachment,setAttachment]=useState<File|null>(null);
  const [search,setSearch]=useState("");
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
@@ -53,7 +54,8 @@ function Messages(){
   if(!active||active.status!=="accepted")return;
   const {data,error:messageError}=await supabase.from("messages").select("*").eq("request_id",active.id).order("created_at");
   if(messageError){setError("Não foi possível carregar as mensagens.");return;}
-  setMessages((data??[]) as Msg[]);
+  const enriched:Msg[]=await Promise.all(((data??[]) as Msg[]).map(async m=>{if(!m.media_path)return m;const {data:signed}=await supabase.storage.from("agape-chat-media").createSignedUrl(m.media_path,1800);return {...m,mediaUrl:signed?.signedUrl??null};}));
+  setMessages(enriched);
   if(user)await (supabase.rpc as any)("mark_conversation_messages_read",{p_request_id:active.id});
  }
  useEffect(()=>{
@@ -68,15 +70,30 @@ function Messages(){
  useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth",block:"end"});},[messages.length,selected]);
 
  async function send(e:FormEvent){
-  e.preventDefault();if(!active||!user||!body.trim()||busy)return;
-  setBusy(true);setError("");
-  const text=body.trim();
+  e.preventDefault();if(!active||!user||(!body.trim()&&!attachment)||busy)return;
+  if(attachment&&attachment.size>20*1024*1024){setError("O anexo não pode ultrapassar 20 MB.");return;}
+  const text=body.trim()||(attachment?.type.startsWith("audio/")?"Mensagem de voz":"Fotografia");
+  setBusy(true);setError("");let mediaPath:string|null=null;let uploaded=false;
   const {data:moderation,error:moderationError}=await supabase.functions.invoke("moderate-content",{body:{text,content_type:"private_message"}});
   if(moderationError){setError("A moderação de segurança está temporariamente indisponível. Tenta mais tarde.");setBusy(false);return;}
   if(moderation?.flagged){setError("Esta mensagem não está de acordo com os princípios da comunidade Ágape.");setBusy(false);return;}
-  const {error:err}=await supabase.from("messages").insert({request_id:active.id,sender_id:user.id,body:text});
-  if(err)setError("Não foi possível enviar a mensagem. Tenta novamente.");
-  else{setBody("");await loadMessages();}
+  try{
+   let mediaType:"image"|"audio"|null=null;
+   if(attachment){
+    mediaType=attachment.type.startsWith("audio/")?"audio":"image";
+    const ext=attachment.name.split(".").pop()?.toLowerCase()||(mediaType==="audio"?"webm":"jpg");
+    mediaPath=user.id+"/"+crypto.randomUUID()+"."+ext;
+    const {error:uploadError}=await supabase.storage.from("agape-chat-media").upload(mediaPath,attachment,{contentType:attachment.type,upsert:false});
+    if(uploadError)throw new Error("Não foi possível enviar o anexo. Confirma a migração de multimédia no Supabase.");
+    uploaded=true;
+    const {error:insertError}=await (supabase.from("messages" as any) as any).insert({request_id:active.id,sender_id:user.id,body:text,media_path:mediaPath,media_type:mediaType});
+    if(insertError)throw new Error("Não foi possível enviar a mensagem.");
+   }else{
+    const {error:err}=await supabase.from("messages").insert({request_id:active.id,sender_id:user.id,body:text});
+    if(err)throw new Error("Não foi possível enviar a mensagem.");
+   }
+   setBody("");setAttachment(null);await loadMessages();
+  }catch(err){if(uploaded&&mediaPath)await supabase.storage.from("agape-chat-media").remove([mediaPath]);setError(err instanceof Error?err.message:"Não foi possível enviar a mensagem.");}
   setBusy(false);
  }
  async function respond(r:Req,status:"accepted"|"declined"){
@@ -105,11 +122,11 @@ function Messages(){
      <header className="flex items-center gap-3 border-b bg-background/95 px-3 py-3 sm:px-5"><Button variant="ghost" size="icon" className="md:hidden" onClick={()=>setMobileChat(false)} aria-label="Voltar às conversas"><ArrowLeft size={19}/></Button><div className="size-11 shrink-0 overflow-hidden rounded-full ring-1 ring-border">{avatar(partnerPerson)}</div><div className="min-w-0 flex-1"><p className="truncate font-semibold">{partnerPerson?.display_name??"Membro Ágape"}</p><p className="flex items-center gap-1 text-xs text-emerald-800"><ShieldCheck size={12}/> Conversa privada · Match confirmado</p></div><Button variant="ghost" size="icon" aria-label="Informações de segurança" title="Mantém uma conversa respeitosa"><MoreVertical size={18}/></Button></header>
      <div className="flex flex-1 flex-col gap-4 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-50/70 via-background to-background p-4 sm:p-6">
       <div className="mx-auto max-w-sm rounded-2xl border bg-card/90 px-4 py-3 text-center shadow-sm"><ShieldCheck className="mx-auto text-emerald-800" size={20}/><p className="mt-2 text-xs font-semibold">Um espaço para conhecer com respeito</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Sê autêntico, respeita os limites e não partilhes dados financeiros ou códigos pessoais.</p></div>
-      {messages.map((m,i)=>{const own=m.sender_id===user?.id;const samePrevious=i>0&&messages[i-1].sender_id===m.sender_id;return <div key={m.id} className={"flex w-full "+(own?"justify-end":"justify-start")}><div className={"max-w-[86%] sm:max-w-[72%] "+(samePrevious?"":"pt-1")}><div className={"rounded-2xl px-4 py-3 shadow-sm "+(own?"rounded-br-md bg-emerald-800 text-white":"rounded-bl-md border bg-card text-foreground")}><p className="whitespace-pre-wrap break-words text-sm leading-6">{m.body}</p><p className={"mt-1 text-right text-[10px] "+(own?"text-emerald-100/80":"text-muted-foreground")}>{time(m.created_at)} {own&&<span className="ml-1 inline-flex align-middle" title={m.read_at?"Lida":"Enviada"}>{m.read_at?<CheckCheck size={12}/>:<Check size={12}/>}</span>}</p></div></div></div>;})}
+      {messages.map((m,i)=>{const own=m.sender_id===user?.id;const samePrevious=i>0&&messages[i-1].sender_id===m.sender_id;return <div key={m.id} className={"flex w-full "+(own?"justify-end":"justify-start")}><div className={"max-w-[86%] sm:max-w-[72%] "+(samePrevious?"":"pt-1")}><div className={"rounded-2xl px-4 py-3 shadow-sm "+(own?"rounded-br-md bg-emerald-800 text-white":"rounded-bl-md border bg-card text-foreground")}>{m.media_type==="image"&&m.mediaUrl&&<img src={m.mediaUrl} alt="Imagem partilhada" className="mb-2 max-h-72 rounded-xl object-contain"/>}{m.media_type==="audio"&&m.mediaUrl&&<audio src={m.mediaUrl} controls className="mb-2 max-w-full"/>}<p className="whitespace-pre-wrap break-words text-sm leading-6">{m.body}</p><p className={"mt-1 text-right text-[10px] "+(own?"text-emerald-100/80":"text-muted-foreground")}>{time(m.created_at)} {own&&<span className="ml-1 inline-flex align-middle" title={m.read_at?"Lida":"Enviada"}>{m.read_at?<CheckCheck size={12}/>:<Check size={12}/>}</span>}</p></div></div></div>;})}
       {messages.length===0&&<div className="my-auto text-center"><div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-900"><MessageCircle size={27}/></div><h3 className="mt-4 font-semibold">Começa uma boa conversa</h3><p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">Uma pergunta sincera pode ser o início de uma história bonita.</p></div>}
       <div ref={endRef}/>
      </div>
-     <form onSubmit={send} className="border-t bg-background p-3 sm:p-4"><div className="flex items-end gap-2 rounded-2xl border bg-muted/40 p-2 focus-within:border-emerald-700/50"><div className="hidden items-center pl-1 text-muted-foreground sm:flex"><Smile size={19}/></div><textarea aria-label="Escrever mensagem" rows={1} className="max-h-28 min-h-10 min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground" value={body} onChange={e=>setBody(e.target.value)} maxLength={4000} placeholder="Escreve uma mensagem…"/><Button type="submit" size="icon" className="size-10 shrink-0 rounded-xl bg-emerald-800 hover:bg-emerald-900" disabled={busy||!body.trim()} aria-label="Enviar mensagem">{busy?<span className="text-xs">…</span>:<Send size={17}/>}</Button></div><p className="mt-2 px-1 text-[10px] text-muted-foreground">Enter não envia automaticamente · As mensagens passam por moderação de segurança.</p></form>
+     <form onSubmit={send} className="border-t bg-background p-3 sm:p-4"><div className="flex items-end gap-2 rounded-2xl border bg-muted/40 p-2 focus-within:border-emerald-700/50"><div className="hidden items-center pl-1 text-muted-foreground sm:flex"><Smile size={19}/></div><label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" title="Anexar fotografia ou áudio"><Paperclip size={18}/><input type="file" accept="image/jpeg,image/png,image/webp,audio/*" className="sr-only" disabled={busy} onChange={e=>setAttachment(e.target.files?.[0]??null)}/></label><textarea aria-label="Escrever mensagem" rows={1} className="max-h-28 min-h-10 min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground" value={body} onChange={e=>setBody(e.target.value)} maxLength={4000} placeholder="Escreve uma mensagem…"/><Button type="submit" size="icon" className="size-10 shrink-0 rounded-xl bg-emerald-800 hover:bg-emerald-900" disabled={busy||(!body.trim()&&!attachment)} aria-label="Enviar mensagem">{busy?<span className="text-xs">…</span>:<Send size={17}/>}</Button></div>{attachment&&<div className="mt-2 flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-xs"><span className="truncate">{attachment.name}</span><button type="button" onClick={()=>setAttachment(null)} aria-label="Remover anexo"><X size={14}/></button></div>}<p className="mt-2 px-1 text-[10px] text-muted-foreground">Fotografias e áudios até 20 MB · As mensagens passam por moderação de segurança.</p></form>
     </>:<div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center"><div className="grid size-20 place-items-center rounded-3xl bg-emerald-50 text-emerald-900"><MessageCircle size={34}/></div><h2 className="mt-5 text-xl font-semibold">As conversas começam com uma conexão</h2><p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Quando duas pessoas demonstram interesse mútuo e confirmam o Match, podem conversar aqui em privado.</p><p className="mt-5 inline-flex items-center gap-2 text-xs text-emerald-800"><ShieldCheck size={14}/> Respeito, fé e segurança em primeiro lugar</p></div>}
    </div>
   </div>
