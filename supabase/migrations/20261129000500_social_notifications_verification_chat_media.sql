@@ -59,7 +59,7 @@ create policy "Members update own notifications" on public.notifications for upd
 drop policy if exists "Members submit verification request" on public.verification_requests;
 create policy "Members submit verification request" on public.verification_requests for insert to authenticated with check(auth.uid()=user_id and status='pending');
 drop policy if exists "Members read own verification requests" on public.verification_requests;
-create policy "Members read own verification requests" on public.verification_requests for select to authenticated using(auth.uid()=user_id or public.has_role(auth.uid(),'admin'));
+create policy "Members read own verification requests" on public.verification_requests for select to authenticated using(auth.uid()=user_id or public.has_role(_user_id => auth.uid(), _role => 'admin'::public.app_role));
 drop policy if exists "Admins review verification requests" on public.verification_requests;
 create policy "Admins review verification requests" on public.verification_requests for update to authenticated using(public.has_role(auth.uid(),'admin')) with check(public.has_role(auth.uid(),'admin'));
 create index if not exists notifications_recipient_created_idx on public.notifications(recipient_id,created_at desc);
@@ -103,7 +103,9 @@ begin
  return new;
 end; $$;
 drop trigger if exists agape_connection_notification on public.connection_requests;
-create trigger agape_connection_notification after insert or update of status on public.connection_requests for each row execute function public.agape_notify_connection();
+drop trigger if exists agape_connection_accepted_notification on public.connection_requests;
+create trigger agape_connection_notification after insert on public.connection_requests for each row execute function public.agape_notify_connection();
+create trigger agape_connection_accepted_notification after update of status on public.connection_requests for each row execute function public.agape_notify_connection();
 create or replace function public.agape_notify_message() returns trigger language plpgsql security definer set search_path=public as $$
 declare recipient uuid;
 begin
