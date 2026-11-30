@@ -39,42 +39,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (
-        ![
-          "INITIAL_SESSION",
-          "SIGNED_IN",
-          "SIGNED_OUT",
-          "USER_UPDATED",
-          "PASSWORD_RECOVERY",
-          "TOKEN_REFRESHED",
-        ].includes(event)
-      ) {
-        return;
-      }
+    let unsubscribe: (() => void) | undefined;
 
-      if (event === "SIGNED_OUT") {
-        setUser(null);
-        queryClient.clear();
-      } else {
-        // Supabase recommends deferring other Supabase calls outside this callback.
-        setTimeout(() => {
-          if (active) {
-            void refresh();
-            void queryClient.invalidateQueries();
-          }
-        }, 0);
-      }
-      void router.invalidate();
-    });
+    try {
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((event) => {
+        if (
+          ![
+            "INITIAL_SESSION",
+            "SIGNED_IN",
+            "SIGNED_OUT",
+            "USER_UPDATED",
+            "PASSWORD_RECOVERY",
+            "TOKEN_REFRESHED",
+          ].includes(event)
+        ) {
+          return;
+        }
+
+        if (event === "SIGNED_OUT") {
+          setUser(null);
+          queryClient.clear();
+        } else {
+          // Supabase recommends deferring other Supabase calls outside this callback.
+          setTimeout(() => {
+            if (active) {
+              void refresh();
+              void queryClient.invalidateQueries();
+            }
+          }, 0);
+        }
+        void router.invalidate();
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    } catch (error) {
+      // A missing or invalid Supabase configuration must not crash the public app shell.
+      console.error("[Ágape] Autenticação não configurada:", error);
+      setUser(null);
+      setLoading(false);
+    }
 
     void refresh();
 
     return () => {
       active = false;
-      subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, [router, queryClient]);
 
