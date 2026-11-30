@@ -7,14 +7,15 @@ export const Route = createFileRoute("/")({
   beforeLoad: async () => {
     // A temporary Supabase/network failure must not prevent the public landing
     // page from rendering. Authenticated users are redirected when the check works.
+    let authenticatedUser = false;
     try {
       const { data, error } = await supabase.auth.getUser();
-      if (!error && data.user) throw redirect({ to: "/feed" });
+      authenticatedUser = !error && Boolean(data.user);
     } catch (error) {
-      // Preserve intentional router redirects; ignore only auth availability errors.
-      if (error && typeof error === "object" && "options" in error) throw error;
+      // A transient auth/network failure must not block the public landing page.
       console.error("[Ágape] Não foi possível verificar a sessão:", error);
     }
+    if (authenticatedUser) throw redirect({ to: "/feed" });
   },
   head: () => ({
     meta: [
