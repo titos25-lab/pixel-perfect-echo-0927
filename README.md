@@ -17,6 +17,21 @@ AGAPE é uma plataforma de relacionamentos cristãos com funcionalidades de rede
 ## Stack
 React 19, TypeScript, TanStack Start/Router, Tailwind CSS, Supabase Auth/Postgres/Storage e Row Level Security.
 
+## Activação das funcionalidades sociais no Supabase
+
+As migrações em `drizzle/migrations` e `supabase/migrations` têm finalidades diferentes. `bunx drizzle-kit migrate` aplica o esquema principal; não aplica automaticamente os ficheiros SQL adicionais de `supabase/migrations`.
+
+Depois de o esquema principal existir, aplica os ficheiros de `supabase/migrations` no SQL Editor do projecto Supabase, pela ordem do nome:
+
+1. `20261129000100_post_reactions.sql`
+2. `20261129000200_prayer_requests.sql`
+3. `20261129000300_message_read_receipts.sql`
+4. `20261129000400_stories.sql`
+5. `20261129000500_community_notifications_and_verification.sql`
+6. `20261129000600_social_notifications_verification_chat_media.sql`
+
+O último ficheiro cria também a tabela e a notificação de Super Likes, activa as notificações em tempo real e permite actualizações automáticas dos Stories. Sem aplicar estas migrações, funcionalidades como Stories, reacções, Super Likes, notificações e anexos no chat podem apresentar erros de tabela, bucket ou permissões.
+
 ## Configuração e activação
 Configura as variáveis Supabase já utilizadas pelo projecto e aplica todas as migrações:
 ```bash
