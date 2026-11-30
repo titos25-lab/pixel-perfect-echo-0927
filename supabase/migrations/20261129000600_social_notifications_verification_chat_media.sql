@@ -207,3 +207,13 @@ drop trigger if exists agape_super_like_notification on public.super_likes;
 create trigger agape_super_like_notification after insert on public.super_likes
  for each row execute function public.agape_notify_super_like();
 revoke all on function public.agape_notify_super_like() from public,anon,authenticated;
+
+
+-- Actualizar os Stories em tempo real para os membros que estão ligados.
+do $$
+begin
+ if exists(select 1 from pg_publication where pubname='supabase_realtime')
+ and not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='stories') then
+  alter publication supabase_realtime add table public.stories;
+ end if;
+end $$;
