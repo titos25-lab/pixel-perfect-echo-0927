@@ -178,3 +178,32 @@ revoke all on function public.agape_notify_message() from public, anon, authenti
 revoke all on function public.agape_notify_comment() from public, anon, authenticated;
 revoke all on function public.agape_notify_reaction() from public, anon, authenticated;
 revoke all on function public.agape_apply_verification_decision() from public, anon, authenticated;
+
+-- Super Like: separado do pedido de conversa, sem duplicados por remetente/destinatário.
+create table if not exists public.super_likes (
+ id uuid primary key default gen_random_uuid(),
+ sender_id uuid not null references auth.users(id) on delete cascade,
+ receiver_id uuid not null references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ unique(sender_id,receiver_id),
+ check(sender_id<>receiver_id)
+);
+alter table public.super_likes enable row level security;
+drop policy if exists "Members read their super likes" on public.super_likes;
+create policy "Members read their super likes" on public.super_likes
+ for select to authenticated using(auth.uid()=sender_id or auth.uid()=receiver_id);
+drop policy if exists "Members send their own super likes" on public.super_likes;
+create policy "Members send their own super likes" on public.super_likes
+ for insert to authenticated with check(auth.uid()=sender_id and sender_id<>receiver_id);
+create index if not exists super_likes_receiver_created_idx on public.super_likes(receiver_id,created_at desc);
+
+create or replace function public.agape_notify_super_like()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+ perform public.agape_notify(new.receiver_id,new.sender_id,'super_like','Recebeste um Super Like','Alguém destacou o teu perfil com um Super Like.','/descobrir');
+ return new;
+end; $$;
+drop trigger if exists agape_super_like_notification on public.super_likes;
+create trigger agape_super_like_notification after insert on public.super_likes
+ for each row execute function public.agape_notify_super_like();
+revoke all on function public.agape_notify_super_like() from public,anon,authenticated;
