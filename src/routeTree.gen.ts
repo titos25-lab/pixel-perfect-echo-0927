@@ -12,16 +12,22 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AdminVerificacoesRouteImport } from './routes/admin-verificacoes'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ComoFuncionaRouteImport } from './routes/como-funciona'
 import { Route as ConexoesRouteImport } from './routes/conexoes'
 import { Route as DescobrirRouteImport } from './routes/descobrir'
+import { Route as FavoritosRouteImport } from './routes/favoritos'
 import { Route as FeedRouteImport } from './routes/feed'
 import { Route as JornadaRouteImport } from './routes/jornada'
 import { Route as MensagensRouteImport } from './routes/mensagens'
+import { Route as NotificacoesRouteImport } from './routes/notificacoes'
+import { Route as OracaoRouteImport } from './routes/oracao'
 import { Route as PrincipiosRouteImport } from './routes/principios'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as StoriesRouteImport } from './routes/stories'
+import { Route as VerificacaoRouteImport } from './routes/verificacao'
 import { Route as AuthenticatedContaRouteImport } from './routes/_authenticated/conta'
 import { Route as MembroIdRouteImport } from './routes/membro_.$id'
 
@@ -37,6 +43,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminVerificacoesRoute = AdminVerificacoesRouteImport.update({
+  id: '/admin-verificacoes',
+  path: '/admin-verificacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -59,6 +70,11 @@ const DescobrirRoute = DescobrirRouteImport.update({
   path: '/descobrir',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FavoritosRoute = FavoritosRouteImport.update({
+  id: '/favoritos',
+  path: '/favoritos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeedRoute = FeedRouteImport.update({
   id: '/feed',
   path: '/feed',
@@ -72,6 +88,16 @@ const JornadaRoute = JornadaRouteImport.update({
 const MensagensRoute = MensagensRouteImport.update({
   id: '/mensagens',
   path: '/mensagens',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificacoesRoute = NotificacoesRouteImport.update({
+  id: '/notificacoes',
+  path: '/notificacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OracaoRoute = OracaoRouteImport.update({
+  id: '/oracao',
+  path: '/oracao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrincipiosRoute = PrincipiosRouteImport.update({
@@ -89,6 +115,16 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StoriesRoute = StoriesRouteImport.update({
+  id: '/stories',
+  path: '/stories',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerificacaoRoute = VerificacaoRouteImport.update({
+  id: '/verificacao',
+  path: '/verificacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedContaRoute = AuthenticatedContaRouteImport.update({
   id: '/conta',
   path: '/conta',
@@ -103,32 +139,44 @@ const MembroIdRoute = MembroIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/admin-verificacoes': typeof AdminVerificacoesRoute
   '/auth': typeof AuthRoute
   '/como-funciona': typeof ComoFuncionaRoute
   '/conexoes': typeof ConexoesRoute
   '/descobrir': typeof DescobrirRoute
+  '/favoritos': typeof FavoritosRoute
   '/feed': typeof FeedRoute
   '/jornada': typeof JornadaRoute
   '/mensagens': typeof MensagensRoute
+  '/notificacoes': typeof NotificacoesRoute
+  '/oracao': typeof OracaoRoute
   '/principios': typeof PrincipiosRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/stories': typeof StoriesRoute
+  '/verificacao': typeof VerificacaoRoute
   '/conta': typeof AuthenticatedContaRoute
   '/membro/$id': typeof MembroIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/admin-verificacoes': typeof AdminVerificacoesRoute
   '/auth': typeof AuthRoute
   '/como-funciona': typeof ComoFuncionaRoute
   '/conexoes': typeof ConexoesRoute
   '/descobrir': typeof DescobrirRoute
+  '/favoritos': typeof FavoritosRoute
   '/feed': typeof FeedRoute
   '/jornada': typeof JornadaRoute
   '/mensagens': typeof MensagensRoute
+  '/notificacoes': typeof NotificacoesRoute
+  '/oracao': typeof OracaoRoute
   '/principios': typeof PrincipiosRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/stories': typeof StoriesRoute
+  '/verificacao': typeof VerificacaoRoute
   '/conta': typeof AuthenticatedContaRoute
   '/membro/$id': typeof MembroIdRoute
 }
@@ -137,16 +185,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin': typeof AdminRoute
+  '/admin-verificacoes': typeof AdminVerificacoesRoute
   '/auth': typeof AuthRoute
   '/como-funciona': typeof ComoFuncionaRoute
   '/conexoes': typeof ConexoesRoute
   '/descobrir': typeof DescobrirRoute
+  '/favoritos': typeof FavoritosRoute
   '/feed': typeof FeedRoute
   '/jornada': typeof JornadaRoute
   '/mensagens': typeof MensagensRoute
+  '/notificacoes': typeof NotificacoesRoute
+  '/oracao': typeof OracaoRoute
   '/principios': typeof PrincipiosRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/stories': typeof StoriesRoute
+  '/verificacao': typeof VerificacaoRoute
   '/_authenticated/conta': typeof AuthenticatedContaRoute
   '/membro_/$id': typeof MembroIdRoute
 }
@@ -155,32 +209,44 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/admin-verificacoes'
     | '/auth'
     | '/como-funciona'
     | '/conexoes'
     | '/descobrir'
+    | '/favoritos'
     | '/feed'
     | '/jornada'
     | '/mensagens'
+    | '/notificacoes'
+    | '/oracao'
     | '/principios'
     | '/privacidade'
     | '/reset-password'
+    | '/stories'
+    | '/verificacao'
     | '/conta'
     | '/membro/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
+    | '/admin-verificacoes'
     | '/auth'
     | '/como-funciona'
     | '/conexoes'
     | '/descobrir'
+    | '/favoritos'
     | '/feed'
     | '/jornada'
     | '/mensagens'
+    | '/notificacoes'
+    | '/oracao'
     | '/principios'
     | '/privacidade'
     | '/reset-password'
+    | '/stories'
+    | '/verificacao'
     | '/conta'
     | '/membro/$id'
   id:
@@ -188,16 +254,22 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/admin'
+    | '/admin-verificacoes'
     | '/auth'
     | '/como-funciona'
     | '/conexoes'
     | '/descobrir'
+    | '/favoritos'
     | '/feed'
     | '/jornada'
     | '/mensagens'
+    | '/notificacoes'
+    | '/oracao'
     | '/principios'
     | '/privacidade'
     | '/reset-password'
+    | '/stories'
+    | '/verificacao'
     | '/_authenticated/conta'
     | '/membro_/$id'
   fileRoutesById: FileRoutesById
@@ -206,16 +278,22 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminRoute: typeof AdminRoute
+  AdminVerificacoesRoute: typeof AdminVerificacoesRoute
   AuthRoute: typeof AuthRoute
   ComoFuncionaRoute: typeof ComoFuncionaRoute
   ConexoesRoute: typeof ConexoesRoute
   DescobrirRoute: typeof DescobrirRoute
+  FavoritosRoute: typeof FavoritosRoute
   FeedRoute: typeof FeedRoute
   JornadaRoute: typeof JornadaRoute
   MensagensRoute: typeof MensagensRoute
+  NotificacoesRoute: typeof NotificacoesRoute
+  OracaoRoute: typeof OracaoRoute
   PrincipiosRoute: typeof PrincipiosRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  StoriesRoute: typeof StoriesRoute
+  VerificacaoRoute: typeof VerificacaoRoute
   MembroIdRoute: typeof MembroIdRoute
 }
 
@@ -240,6 +318,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-verificacoes': {
+      id: '/admin-verificacoes'
+      path: '/admin-verificacoes'
+      fullPath: '/admin-verificacoes'
+      preLoaderRoute: typeof AdminVerificacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -270,6 +355,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DescobrirRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/favoritos': {
+      id: '/favoritos'
+      path: '/favoritos'
+      fullPath: '/favoritos'
+      preLoaderRoute: typeof FavoritosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/feed': {
       id: '/feed'
       path: '/feed'
@@ -291,6 +383,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MensagensRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notificacoes': {
+      id: '/notificacoes'
+      path: '/notificacoes'
+      fullPath: '/notificacoes'
+      preLoaderRoute: typeof NotificacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oracao': {
+      id: '/oracao'
+      path: '/oracao'
+      fullPath: '/oracao'
+      preLoaderRoute: typeof OracaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/principios': {
       id: '/principios'
       path: '/principios'
@@ -310,6 +416,20 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stories': {
+      id: '/stories'
+      path: '/stories'
+      fullPath: '/stories'
+      preLoaderRoute: typeof StoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verificacao': {
+      id: '/verificacao'
+      path: '/verificacao'
+      fullPath: '/verificacao'
+      preLoaderRoute: typeof VerificacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/conta': {
@@ -344,16 +464,22 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminRoute: AdminRoute,
+  AdminVerificacoesRoute: AdminVerificacoesRoute,
   AuthRoute: AuthRoute,
   ComoFuncionaRoute: ComoFuncionaRoute,
   ConexoesRoute: ConexoesRoute,
   DescobrirRoute: DescobrirRoute,
+  FavoritosRoute: FavoritosRoute,
   FeedRoute: FeedRoute,
   JornadaRoute: JornadaRoute,
   MensagensRoute: MensagensRoute,
+  NotificacoesRoute: NotificacoesRoute,
+  OracaoRoute: OracaoRoute,
   PrincipiosRoute: PrincipiosRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  StoriesRoute: StoriesRoute,
+  VerificacaoRoute: VerificacaoRoute,
   MembroIdRoute: MembroIdRoute,
 }
 export const routeTree = rootRouteImport

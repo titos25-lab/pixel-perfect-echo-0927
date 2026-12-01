@@ -155,6 +155,13 @@
       "when": 1795950684976,
       "tag": "0021_enable_private_feed_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796108909274,
+      "tag": "0022_agape_stories_reactions_prayer_notifications",
+      "breakpoints": true
     }
   ]
 }
