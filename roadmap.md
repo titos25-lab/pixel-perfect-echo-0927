@@ -1,5 +1,7 @@
 # Melhorias AGP
 
+- [ ] Pedido actual: corrigir entrada e recuperação da palavra-passe e testar os fluxos.
+
 - [ ] Publicar fotografias no feed e confirmar que permanecem após recarregar.
 - [ ] Abrir o feed primeiro e manter a descoberta de pessoas acessível.
 - [ ] Guardar e recuperar os dados pessoais com confirmação visível.

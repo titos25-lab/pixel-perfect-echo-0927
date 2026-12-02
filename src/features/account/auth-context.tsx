@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { recoverySessionKey } from './auth-flow';
 
 const AuthContext = createContext<{ user: User | null; loading: boolean }>({
   user: null,
@@ -44,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const {
         data: { subscription },
-      } = supabase.auth.onAuthStateChange((event) => {
+      } = supabase.auth.onAuthStateChange((event, session) => {
         if (
           ![
             "INITIAL_SESSION",
@@ -59,18 +60,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         if (event === "SIGNED_OUT") {
+          sessionStorage.removeItem(recoverySessionKey);
           setUser(null);
           queryClient.clear();
         } else {
+          // Capture recovery before the SDK removes the URL tokens and the page mounts.
+          if (event === 'PASSWORD_RECOVERY' && session) {
+            sessionStorage.setItem(recoverySessionKey, session.user.id);
+          }
           // Supabase recommends deferring other Supabase calls outside this callback.
           setTimeout(() => {
             if (active) {
-              void refresh();
+              void refresh().then(() => {
+                if (!active) return;
+                if (event === 'PASSWORD_RECOVERY') {
+                  if (window.location.pathname !== '/reset-password') {
+                    void router.navigate({ to: '/reset-password', replace: true });
+                  }
+                } else if (event !== 'INITIAL_SESSION' && event !== 'TOKEN_REFRESHED') {
+                  void router.invalidate();
+                }
+              });
               void queryClient.invalidateQueries();
             }
           }, 0);
         }
-        void router.invalidate();
+        if (event === 'SIGNED_OUT') void router.invalidate();
       });
       unsubscribe = () => subscription.unsubscribe();
     } catch (error) {

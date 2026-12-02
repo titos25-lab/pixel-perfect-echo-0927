@@ -1,11 +1,23 @@
 import { z } from 'zod';
 
 export const authSearchSchema = z.object({
-  mode: z.enum(['login', 'register']).default('login').catch('login'),
+  mode: z.enum(['login', 'register', 'recovery']).default('login').catch('login'),
 });
 
 export function confirmationRedirect(origin: string) {
   return `${origin}/auth?mode=login`;
+}
+
+export function recoveryRedirect(origin: string) {
+  return new URL('/reset-password', origin).toString();
+}
+
+export const recoverySessionKey = 'agape-recovery';
+
+export function newPasswordError(password: string, confirmation: string) {
+  if (password.length < 8) return 'A palavra-passe deve ter pelo menos 8 caracteres.';
+  if (password !== confirmation) return 'As palavras-passe não coincidem.';
+  return '';
 }
 
 export function authErrorMessage(error: unknown) {
@@ -15,6 +27,8 @@ export function authErrorMessage(error: unknown) {
   if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') return 'Foram feitas muitas tentativas. Aguarda alguns minutos e tenta novamente.';
   if (code === 'signup_disabled' || code === 'email_provider_disabled') return 'O registo está temporariamente indisponível. Tenta novamente mais tarde.';
   if (code === 'weak_password') return 'Escolhe uma palavra-passe mais forte, com pelo menos 8 caracteres.';
+  if (code === 'same_password') return 'Escolhe uma palavra-passe diferente da anterior.';
+  if (code === 'otp_expired' || code === 'flow_state_expired' || code === 'flow_state_not_found') return 'Esta ligação expirou ou já foi utilizada. Solicita uma nova ligação.';
   if (error instanceof Error && !code) return error.message;
   return 'Não foi possível concluir a operação. Verifica os dados e tenta novamente.';
 }

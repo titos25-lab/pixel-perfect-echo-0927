@@ -3,12 +3,19 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { authErrorMessage, newPasswordError, recoverySessionKey } from '@/features/account/auth-flow';
+import { validateRecovery } from '@/features/account/recovery-flow';
 
 export const Route = createFileRoute("/reset-password")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Nova palavra-passe — Ágape" },
       { name: "description", content: "Define uma nova palavra-passe para a tua conta Ágape." },
+      { property: 'og:title', content: 'Nova palavra-passe — Ágape' },
+      { property: 'og:description', content: 'Recupera o acesso à tua conta Ágape com segurança.' },
+      { property: 'og:type', content: 'website' },
+      { name: 'twitter:card', content: 'summary_large_image' },
     ],
   }),
   component: ResetPassword,
@@ -25,61 +32,32 @@ function ResetPassword() {
 
   useEffect(() => {
     let active = true;
-    let recoveryDetected = false;
-
-    const markRecovery = () => {
-      recoveryDetected = true;
-      sessionStorage.setItem("agape-recovery", "true");
-      if (active) setValid(true);
-    };
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY") markRecovery();
-      if (event === "SIGNED_OUT") {
-        sessionStorage.removeItem("agape-recovery");
-        if (active) setValid(false);
+      if (event === "PASSWORD_RECOVERY" && session) {
+        sessionStorage.setItem(recoverySessionKey, session.user.id);
       }
-      if (event === "SIGNED_IN" && session && sessionStorage.getItem("agape-recovery") === "true") {
-        if (active) setValid(true);
+      if (event === "SIGNED_OUT") {
+        sessionStorage.removeItem(recoverySessionKey);
+        if (active) setValid(false);
       }
     });
 
     const verifyRecoveryLink = async () => {
       const query = new URLSearchParams(window.location.search);
       const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      const linkError = query.get("error_description") || hash.get("error_description");
-
-      if (linkError) {
-        if (active) {
-          setError(decodeURIComponent(linkError.replace(/\+/g, " ")));
-          setChecking(false);
-        }
-        return;
-      }
-
-      // PKCE links carry a ?code= parameter. Exchange it before checking the session.
-      const code = query.get("code");
-      if (code) {
-        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-        if (exchangeError) {
-          if (active) {
-            setError("Esta ligação de recuperação expirou ou já foi utilizada. Solicita uma nova ligação.");
-            setChecking(false);
-          }
-          return;
-        }
-      }
-
-      if (hash.get("type") === "recovery") markRecovery();
-
-      const { data, error: sessionError } = await supabase.auth.getSession();
+      const isValid = await validateRecovery(supabase.auth, query, hash, () => sessionStorage.getItem(recoverySessionKey));
       if (!active) return;
-
-      const recoveryWasStarted =
-        recoveryDetected || sessionStorage.getItem("agape-recovery") === "true";
-      setValid(Boolean(data.session && recoveryWasStarted && !sessionError));
+      setValid(isValid);
+      if (isValid) {
+        // Remove single-use link credentials only after the session is validated.
+        window.history.replaceState(window.history.state, '', '/reset-password');
+      } else {
+        sessionStorage.removeItem(recoverySessionKey);
+        setError('Esta ligação de recuperação expirou ou já foi utilizada. Solicita uma nova ligação.');
+      }
       setChecking(false);
     };
 
@@ -98,32 +76,31 @@ function ResetPassword() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || !valid) return;
     setError("");
-
-    if (password.length < 8) {
-      setError("A palavra-passe deve ter pelo menos 8 caracteres.");
-      return;
-    }
-    if (password !== confirm) {
-      setError("As palavras-passe não coincidem.");
+    const issue = newPasswordError(password, confirm);
+    if (issue) {
+      setError(issue);
       return;
     }
 
     setBusy(true);
-    const { error: updateError } = await supabase.auth.updateUser({ password });
-    setBusy(false);
-
-    if (updateError) {
-      setError(
-        updateError.message.includes("session")
-          ? "A ligação expirou. Solicita uma nova ligação de recuperação."
-          : "Não foi possível alterar a palavra-passe. Tenta novamente.",
-      );
-      return;
+    try {
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (userError || !data.user || sessionStorage.getItem(recoverySessionKey) !== data.user.id) {
+        setValid(false);
+        throw new Error('A ligação expirou. Solicita uma nova ligação de recuperação.');
+      }
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) throw updateError;
+      sessionStorage.removeItem(recoverySessionKey);
+      setDone(true);
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (failure) {
+      setError(authErrorMessage(failure));
+    } finally {
+      setBusy(false);
     }
-
-    sessionStorage.removeItem("agape-recovery");
-    setDone(true);
   }
 
   return (
@@ -149,7 +126,7 @@ function ResetPassword() {
               {error || "Esta ligação não é válida ou expirou. Solicita uma nova ligação."}
             </div>
             <Button asChild variant="link" className="mt-4">
-              <Link to="/auth" search={{ mode: "login" }}>Solicitar outra ligação</Link>
+              <Link to="/auth" search={{ mode: "recovery" }}>Solicitar outra ligação</Link>
             </Button>
           </>
         ) : (

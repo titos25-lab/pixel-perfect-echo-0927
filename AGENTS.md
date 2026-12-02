@@ -31,5 +31,6 @@ use the editor.
 
 - Account confirmation links must return to the same-origin public auth page; email confirmation must complete before protected pages are opened.
 - Keep auth search defaults in a shared Zod schema so existing links can omit optional sign-in parameters.
+- Capture password-recovery events in the shared auth provider and bind recovery state to the validated user ID; SDK initialization can consume link tokens before the reset page mounts.
 - Store feed upload references as `storage:<path>` in image_url and resolve signed URLs on reads; this keeps photos private while retaining older URL-based posts.
 - Keep member form normalization in member-data and feed validation in feed-data, with behavior tests; this prevents persistence and upload rules from diverging.
