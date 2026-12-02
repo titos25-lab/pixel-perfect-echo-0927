@@ -17,6 +17,31 @@ AGAPE é uma plataforma de relacionamentos cristãos com funcionalidades de rede
 ## Stack
 React 19, TypeScript, TanStack Start/Router, Tailwind CSS, Supabase Auth/Postgres/Storage e Row Level Security.
 
+## Configuração obrigatória do Supabase
+
+A aplicação não consegue iniciar a autenticação, recuperar palavras-passe ou carregar dados sem as credenciais públicas do projecto Supabase.
+
+### Lovable Cloud
+1. Abre o projecto Ágape no Lovable.
+2. Abre **Settings / Integrations** (ou **Cloud**) e liga o projecto Supabase correcto.
+3. Confirma que o ambiente disponibiliza estas variáveis ao build da aplicação:
+   - `VITE_SUPABASE_URL` — URL HTTPS do projecto Supabase.
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` — chave pública publishable/anon do mesmo projecto.
+4. Guarda as alterações e faz um novo build/deploy.
+
+Não coloques uma service-role key no frontend, no GitHub ou em variáveis `VITE_*`. A chave publishable/anon é a única chave apropriada para o cliente web. Não inventes valores: ambos têm de pertencer ao mesmo projecto Supabase.
+
+### Desenvolvimento local
+Copia `.env.example` para `.env.local` e preenche os valores reais obtidos em **Supabase → Project Settings → API**. Nunca faças commit do ficheiro `.env.local`.
+
+### Recuperação de palavra-passe
+No painel Supabase, em **Authentication → URL Configuration**:
+- Define o URL público/deploy do Ágape como **Site URL**.
+- Adiciona `https://TEU-DOMINIO/reset-password` aos **Redirect URLs** (e o endereço local `http://localhost:3000/reset-password` para desenvolvimento, se aplicável).
+- Confirma que o fornecedor de email está activo e que o SMTP/email template de recuperação está configurado.
+
+O fluxo de recuperação do código chama `resetPasswordForEmail()` e redirecciona para `/reset-password`. O envio real só pode funcionar depois de a ligação ao Supabase e o serviço de email estarem configurados. O repositório não contém nem deve conter as credenciais privadas do projecto.
+
 ## Activação das funcionalidades sociais no Supabase
 
 As migrações em `drizzle/migrations` e `supabase/migrations` têm finalidades diferentes. `bunx drizzle-kit migrate` aplica o esquema principal; não aplica automaticamente os ficheiros SQL adicionais de `supabase/migrations`.
@@ -32,12 +57,7 @@ Depois de o esquema principal existir, aplica os ficheiros de `supabase/migratio
 
 O último ficheiro cria também a tabela e a notificação de Super Likes, activa as notificações em tempo real e permite actualizações automáticas dos Stories. Sem aplicar estas migrações, funcionalidades como Stories, reacções, Super Likes, notificações e anexos no chat podem apresentar erros de tabela, bucket ou permissões.
 
-## Configuração e activação
-Configura as variáveis Supabase já utilizadas pelo projecto e aplica todas as migrações:
-```bash
-bunx drizzle-kit migrate
-```
-As migrações 0003 a 0012 criam perfis sociais, mensagens, feed, segurança, check-ins e bloqueios.
+## Activação das funções Supabase
 
 Configura o segredo `OPENAI_API_KEY` no projecto Supabase e publica as funções:
 ```bash
