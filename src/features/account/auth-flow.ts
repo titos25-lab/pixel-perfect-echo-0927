@@ -24,7 +24,7 @@ export function authErrorMessage(error: unknown) {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : '';
   const message = error instanceof Error ? error.message : '';
   if (/Missing Supabase environment variable/i.test(message)) {
-    return 'O serviço de autenticação do Ágape ainda não está ligado ao Supabase. A equipa técnica deve ligar o projecto Supabase no Lovable Cloud e configurar VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY antes de tentar novamente.';
+    return 'O serviço de contas está temporariamente indisponível. Tenta novamente dentro de alguns minutos.';
   }
   if (code === 'email_not_confirmed') return 'Confirma o teu email antes de entrar. Podes solicitar uma nova mensagem.';
   if (code === 'invalid_credentials') return 'Email ou palavra-passe incorrectos.';
