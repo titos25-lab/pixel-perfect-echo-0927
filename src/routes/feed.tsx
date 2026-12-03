@@ -30,11 +30,11 @@ function Feed(){
    supabase.from("couple_posts").select("id,couple_label,body,created_at").order("created_at",{ascending:false}).limit(20)
   ]);
   if(postResult.error)throw new Error("Não foi possível carregar as publicações. Actualiza o feed.");
-  if(coupleResult.error)throw new Error("Não foi possível carregar as jornadas.");
+  if(coupleResult.error)console.warn("[Ágape Feed] Não foi possível carregar as jornadas:",coupleResult.error.message);
   const list:Post[]=await Promise.all((postResult.data??[]).map(async p=>{
    const path=feedStoragePath(p.image_url);if(!path)return {...p,photoUrl:p.image_url};
    const {data,error}=await supabase.storage.from(feedPhotoBucket).createSignedUrl(path,3600);
-   if(error)throw new Error("Não foi possível carregar uma fotografia. Actualiza o feed.");
+   if(error){console.warn("[Ágape Feed] Fotografia indisponível:",error.message);return {...p,photoUrl:null};}
    return {...p,photoUrl:data.signedUrl};
   }));
   const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const reactionCount:Record<string,Record<string,number>>={};const ownReactions:Record<string,string>={};const people:Record<string,Member>={};
@@ -45,13 +45,15 @@ function Feed(){
     supabase.from("post_likes").select("post_id,user_id").in("post_id",ids),
     supabase.from("post_reactions").select("post_id,user_id,reaction").in("post_id",ids)
    ]);
-   if(commentResult.error||likeResult.error||reactionResult.error)throw new Error("Não foi possível carregar comentários e reacções. Confirma a migração de reacções no Supabase.");
+   if(commentResult.error)console.warn("[Ágape Feed] Comentários indisponíveis:",commentResult.error.message);
+   if(likeResult.error)console.warn("[Ágape Feed] Gostos indisponíveis:",likeResult.error.message);
+   if(reactionResult.error)console.warn("[Ágape Feed] Reacções indisponíveis:",reactionResult.error.message);
    (commentResult.data??[]).forEach(c=>{grouped[c.post_id]=[...(grouped[c.post_id]??[]),c];});
    (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;if(x.user_id===user?.id)own.push(x.post_id);});
    (reactionResult.data??[]).forEach(x=>{const counts=reactionCount[x.post_id]??{};counts[x.reaction]=(counts[x.reaction]??0)+1;reactionCount[x.post_id]=counts;if(x.user_id===user?.id)ownReactions[x.post_id]=x.reaction;});
    const authorIds=[...new Set([...list.map(p=>p.author_id),...(commentResult.data??[]).map(c=>c.author_id)])];
    const memberResult=await supabase.from("member_profiles").select("user_id,display_name,denomination,photo_path").in("user_id",authorIds);
-   if(memberResult.error)throw new Error("Não foi possível carregar os autores das publicações.");
+   if(memberResult.error)console.warn("[Ágape Feed] Perfis dos autores indisponíveis:",memberResult.error.message);
    (memberResult.data??[]).forEach(p=>{people[p.user_id]=p;});
   }
   setPosts(list);setCouplePosts(coupleResult.data??[]);setComments(grouped);setLikes(count);setLiked(own);setReactions(reactionCount);setMyReactions(ownReactions);setMembers(people);
@@ -68,7 +70,10 @@ function Feed(){
    .on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>{void refresh();})
    .on("postgres_changes",{event:"*",schema:"public",table:"member_profiles"},()=>{void refresh();})
    .subscribe((status)=>{
-    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
+    if(status==="SUBSCRIBED"){
+     // Reconcile once the server confirms the channel, closing the fetch/subscribe race.
+     void refresh();
+    }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
      console.warn("[Ágape Feed] Realtime indisponível:",status);
     }
    });
