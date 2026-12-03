@@ -58,6 +58,22 @@ function Feed(){
  }
  async function refresh(){setLoading(true);setError("");try{await load();}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar o feed.");}finally{setLoading(false);}}
  useEffect(()=>{if(user)void refresh();},[user?.id]);
+ useEffect(()=>{if(!user?.id)return;
+  // Register every Realtime callback before subscribe(); otherwise early events can be missed.
+  const channel=supabase.channel("agape-feed-"+user.id)
+   .on("postgres_changes",{event:"*",schema:"public",table:"posts"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"couple_posts"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_likes"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"member_profiles"},()=>{void refresh();})
+   .subscribe((status)=>{
+    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
+     console.warn("[Ágape Feed] Realtime indisponível:",status);
+    }
+   });
+  return ()=>{void supabase.removeChannel(channel);};
+ },[user?.id]);
  useEffect(()=>{if(!photo){setPreview("");return;}const url=URL.createObjectURL(photo);setPreview(url);return()=>URL.revokeObjectURL(url);},[photo]);
  function choosePhoto(e:ChangeEvent<HTMLInputElement>){const file=e.target.files?.[0];e.target.value="";if(!file)return;const issue=feedPhotoError(file);if(issue){setError(issue);return;}setError("");setNotice("");setPhoto(file);}
  async function publish(e:FormEvent){
