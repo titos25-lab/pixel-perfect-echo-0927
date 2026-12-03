@@ -66,7 +66,7 @@ function Messages(){
   setMessages([]);
   if(!active||active.status!=="accepted")return;
   void loadMessages();
-  const channel=supabase.channel("agape-chat-"+active.id)
+  const channel=supabase.channel("agape-chat-"+active.id+"-"+crypto.randomUUID())
    .on("postgres_changes",{event:"*",schema:"public",table:"messages",filter:"request_id=eq."+active.id},()=>{void loadMessages();})
    .subscribe();
   return()=>{void supabase.removeChannel(channel);};

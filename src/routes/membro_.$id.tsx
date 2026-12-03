@@ -41,7 +41,7 @@ function MemberPage(){
   }
   void loadMember();
   void loadGallery();
-  const channel=supabase.channel("profile-post-gallery-"+id).on("postgres_changes",{event:"*",schema:"public",table:"posts",filter:"author_id=eq."+id},()=>{void loadGallery();}).subscribe();
+  const channel=supabase.channel("profile-post-gallery-"+id+"-"+crypto.randomUUID()).on("postgres_changes",{event:"*",schema:"public",table:"posts",filter:"author_id=eq."+id},()=>{void loadGallery();}).subscribe();
   return ()=>{active=false;void supabase.removeChannel(channel);};
  },[id]);
 
