@@ -162,6 +162,20 @@
       "when": 1796108909274,
       "tag": "0022_agape_stories_reactions_prayer_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796288100818,
+      "tag": "0023_restrict_social_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796288121678,
+      "tag": "0024_restrict_post_likes_read",
+      "breakpoints": true
     }
   ]
 }
