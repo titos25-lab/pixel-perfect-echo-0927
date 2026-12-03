@@ -176,6 +176,13 @@
       "when": 1796288121678,
       "tag": "0024_restrict_post_likes_read",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796291264741,
+      "tag": "0025_block_self_professional_role",
+      "breakpoints": true
     }
   ]
 }
