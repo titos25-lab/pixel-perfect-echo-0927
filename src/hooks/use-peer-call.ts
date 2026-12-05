@@ -47,7 +47,7 @@ export function usePeerCall(roomId:string,userId?:string){
  },[cleanup,makePeer,send,userId,ready]);
  const accept=useCallback(async()=>{
   if(!incoming)return;
-  try{const nextKind=incoming;setKind(nextKind);const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);if(!offerRef.current)throw new Error("A chamada já não está disponível.");await pc.setRemoteDescription(offerRef.current);for(const candidate of queuedIce.current.splice(0))await pc.addIceCandidate(candidate);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await send("call-answer",{description:answer,from:userId});setStatus("calling");
+  try{const nextKind=incoming;setKind(nextKind);const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);if(!offerRef.current)throw new Error("A chamada já não está disponível.");await pc.setRemoteDescription(offerRef.current);for(const candidate of queuedIce.current.splice(0))await pc.addIceCandidate(candidate);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await send("call-answer",{description:answer,from:userId});setIncoming(null);setStatus("calling");
   }catch(error){console.error("[Ágape call]",error);await cleanup(true);}
  },[incoming,makePeer,send,userId,cleanup]);
  const end=useCallback(()=>cleanup(true),[cleanup]);
