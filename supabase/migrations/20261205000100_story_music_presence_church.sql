@@ -16,7 +16,7 @@ BEGIN
  IF NEW.music_path IS NOT NULL AND split_part(NEW.music_path, '/', 1) <> NEW.user_id::text THEN
   RAISE EXCEPTION 'Music must belong to the story author';
  END IF;
- IF NEW.music_url IS NOT NULL AND NEW.music_url !~ '^https://(audio-ssl\.it|is[0-9]+-ssl\.mzstatic\.com)/' THEN
+ IF NEW.music_url IS NOT NULL AND NEW.music_url !~ '^https://(audio-ssl\.itunes\.apple\.com|is[0-9]+-ssl\.mzstatic\.com)/' THEN
   RAISE EXCEPTION 'Unsupported music preview source';
  END IF;
  RETURN NEW;
