@@ -106,13 +106,13 @@ function Messages(){
   // Keep chat available if the moderation Edge Function is temporarily unavailable.
   // Apply a conservative local safety check as a fallback; server moderation remains preferred.
   const localBlocked=[
-   /\\b(vou|vamos|quero)\\s+(te\\s+)?(matar|assassinar|violar)\\b/i,
-   /\\b(mata|matem|assassina|assassinem)\\s+(essa|este|essas|estes)?\\s*(pessoa|gente|grupo)\\b/i,
-   /\\b(suicida-te|comete\\s+suicidio|deves\\s+morrer|mereces\\s+morrer)\\b/i,
-   /\\b(abusar\\s+sexualmente|violentar\\s+sexualmente|explorar\\s+sexualmente)\\b/i,
-   /\\b(heil\\s+hitler|gas\\s+the\\s+jews)\\b/i,
+   /\b(vou|vamos|quero)\s+(te\s+)?(matar|assassinar|violar)\b/i,
+   /\b(mata|matem|assassina|assassinem)\s+(essa|este|essas|estes)?\s*(pessoa|gente|grupo)\b/i,
+   /\b(suicida-te|comete\s+suicidio|deves\s+morrer|mereces\s+morrer)\b/i,
+   /\b(abusar\s+sexualmente|violentar\s+sexualmente|explorar\s+sexualmente)\b/i,
+   /\b(heil\s+hitler|gas\s+the\s+jews)\b/i,
   ];
-  const normalizedText=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+  const normalizedText=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   let moderation:any=null;
   try{
    const result=await supabase.functions.invoke("moderate-content",{body:{text,content_type:"private_message"}});
