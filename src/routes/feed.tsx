@@ -2,6 +2,7 @@ import {createFileRoute,redirect,Link} from "@tanstack/react-router";
 import {useEffect,useState,type FormEvent,type ChangeEvent} from "react";
 import {Heart,MessageCircle,Send,Newspaper,ImagePlus,X,RefreshCw,Trash2,Compass,Plus,Camera} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {ImageEditor} from "@/components/media/image-editor";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
 import {StoriesExperience} from "@/features/agape/stories-experience";
@@ -20,7 +21,7 @@ function Feed(){
  const [posts,setPosts]=useState<Post[]>([]);
  const [couplePosts,setCouplePosts]=useState<CouplePost[]>([]);
  const [members,setMembers]=useState<Record<string,Member>>({});
- const [body,setBody]=useState("");const [photo,setPhoto]=useState<File|null>(null);const [preview,setPreview]=useState("");
+ const [body,setBody]=useState("");const [photo,setPhoto]=useState<File|null>(null);const [editingPhoto,setEditingPhoto]=useState<File|null>(null);const [preview,setPreview]=useState("");
  const [comments,setComments]=useState<Record<string,Comment[]>>({});const [drafts,setDrafts]=useState<Record<string,string>>({});
  const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);const [reactions,setReactions]=useState<Record<string,Record<string,number>>>({});const [myReactions,setMyReactions]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [actionBusy,setActionBusy]=useState("");
@@ -81,7 +82,7 @@ function Feed(){
   return ()=>{void supabase.removeChannel(channel);};
  },[user?.id]);
  useEffect(()=>{if(!photo){setPreview("");return;}const url=URL.createObjectURL(photo);setPreview(url);return()=>URL.revokeObjectURL(url);},[photo]);
- function choosePhoto(e:ChangeEvent<HTMLInputElement>){const file=e.target.files?.[0];e.target.value="";if(!file)return;const issue=feedPhotoError(file);if(issue){setError(issue);return;}setError("");setNotice("");setPhoto(file);}
+ function choosePhoto(e:ChangeEvent<HTMLInputElement>){const file=e.target.files?.[0];e.target.value="";if(!file)return;const issue=feedPhotoError(file);if(issue){setError(issue);return;}setError("");setNotice("");setEditingPhoto(file);}
  async function publish(e:FormEvent){
   e.preventDefault();if(!user||busy||!canPublish(body,Boolean(photo)))return;
   setBusy(true);setError("");setNotice("");let uploadedPath:string|undefined;let inserted=false;
@@ -127,7 +128,7 @@ function Feed(){
  return <section className="container mx-auto social-feed px-4 pb-24">
   <div className="mb-4 flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide feed-blue">Comunidade Ágape</p><h1 className="mt-1 social-feed-title">Feed</h1></div><div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to="/descobrir"><Compass size={16}/> Pessoas</Link></Button><Button variant="outline" size="icon" aria-label="Actualizar feed" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={17} className={loading?"animate-spin motion-reduce:animate-none":""}/></Button></div></div>
   <StoriesExperience compact/>
-  <form onSubmit={publish} className="feed-composer">
+  {editingPhoto&&<ImageEditor file={editingPhoto} onCancel={()=>setEditingPhoto(null)} onSave={edited=>{setPhoto(edited);setEditingPhoto(null);}}/>}<form onSubmit={publish} className="feed-composer">
    <label htmlFor="post-body" className="text-sm font-semibold">Nova publicação</label>
    <textarea id="post-body" disabled={busy} className="mt-3 min-h-24 w-full rounded-md border bg-card p-3 text-sm" maxLength={3000} value={body} onChange={e=>setBody(e.target.value)} placeholder="O que gostarias de partilhar? Adiciona uma frase, versículo ou reflexão…"/><div className="mt-2 flex flex-wrap items-center gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>setShowEmojis(v=>!v)}>😊 Emojis</Button>{showEmojis&&["❤️","🙏","😊","😂","😍","🥰","👏","🙌","✨","😇","💍","💬","🕊️","📖"].map(emoji=><button type="button" key={emoji} className="rounded-lg p-1 text-xl hover:bg-muted" onClick={()=>setBody(v=>v+emoji)}>{emoji}</button>)}</div>
    {preview&&<div className="relative mt-3 overflow-hidden rounded-lg bg-muted"><img src={preview} alt="Pré-visualização da publicação" className="max-h-[420px] w-full object-contain"/><Button type="button" aria-label="Remover fotografia" disabled={busy} onClick={()=>setPhoto(null)} variant="secondary" size="icon" className="absolute right-2 top-2"><X size={17}/></Button></div>}
