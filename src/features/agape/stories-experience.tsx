@@ -197,7 +197,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
         uploaded.push(path); return path;
       }
       const storagePath = await upload(file); const musicPath = music ? await upload(music) : null;
-      const result = await supabase.from("stories").insert({user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: musicPath, music_url: selectedTrack?.previewUrl ?? null, music_name: selectedTrack ? (selectedTrack.trackName+" — "+selectedTrack.artistName).slice(0,160) : (music ? music.name.slice(0, 160) : null), music_start:selectedTrack?musicStart:null, music_end:selectedTrack?musicEnd:null}).select("id").single();
+      const result = await supabase.from("stories").insert({user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: musicPath, music_url: selectedTrack?.previewUrl ?? null, music_name: selectedTrack ? (selectedTrack.trackName+" — "+selectedTrack.artistName).slice(0,160) : (music ? music.name.slice(0, 160) : null), music_start:selectedTrack?musicStart:0, music_end:selectedTrack?musicEnd:15}).select("id").single();
       if (result.error) throw new Error("Não foi possível publicar o Story. Tenta novamente.");
       inserted = true; setFile(null); setMusic(null); setSelectedTrack(null); setMusicTracks([]); setCaption(""); onPublished();
     } catch (issue) {
