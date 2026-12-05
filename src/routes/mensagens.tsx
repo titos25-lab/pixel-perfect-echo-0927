@@ -9,12 +9,15 @@ import {usePeerCall} from "@/hooks/use-peer-call";
 
 export const Route=createFileRoute("/mensagens")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Mensagens — ÁGAPE"},{name:"description",content:"Conversas privadas entre membros da comunidade Ágape."}]}),component:Messages});
 type Req={id:string;sender_id:string;receiver_id:string;initial_message:string;status:string;updated_at?:string;created_at?:string};
-type Msg={id:string;request_id:string;sender_id:string;body:string;created_at:string;read_at?:string|null;media_path?:string|null;media_type?:"image"|"audio"|null;mediaUrl?:string|null};
+type Msg={id:string;request_id:string;sender_id:string;body:string;created_at:string;read_at?:string|null;media_path?:string|null;media_type?:"image"|"audio"|null;mediaUrl?:string|null;view_once?:boolean;viewed_at?:string|null};
 type Person={user_id:string;display_name:string;photo_path?:string|null};
 
 function Messages(){
  const {user}=useAuth();
  const onlineUsers=useOnlinePresence(user?.id);
+ const [requests,setRequests]=useState<Req[]>([]);
+ const [people,setPeople]=useState<Record<string,Person>>({});
+ const [selected,setSelected]=useState("");
  const call=usePeerCall(selected,user?.id);
  const remoteMediaRef=useRef<HTMLVideoElement|null>(null);
  const remoteAudioRef=useRef<HTMLAudioElement|null>(null);
@@ -22,12 +25,11 @@ function Messages(){
  const [showEmojis,setShowEmojis]=useState(false);
  useEffect(()=>{if(remoteMediaRef.current)remoteMediaRef.current.srcObject=call.remoteStream;if(remoteAudioRef.current)remoteAudioRef.current.srcObject=call.remoteStream;if(localMediaRef.current)localMediaRef.current.srcObject=call.localStream;},[call.remoteStream,call.localStream]);
  async function beginCall(kind:"audio"|"video"){try{setError("");await call.start(kind);}catch(e){setError(e instanceof Error?e.message:"Não foi possível iniciar a chamada.");}}
- const [requests,setRequests]=useState<Req[]>([]);
- const [people,setPeople]=useState<Record<string,Person>>({});
- const [selected,setSelected]=useState("");
  const [messages,setMessages]=useState<Msg[]>([]);
  const [body,setBody]=useState("");
  const [attachment,setAttachment]=useState<File|null>(null);
+ const [viewOnce,setViewOnce]=useState(false);
+ const [viewingOnce,setViewingOnce]=useState<{id:string;url:string;type:"image"|"audio"}|null>(null);
  const [recording,setRecording]=useState(false);
  const recorderRef=useRef<MediaRecorder|null>(null);
  const streamRef=useRef<MediaStream|null>(null);
@@ -68,7 +70,7 @@ function Messages(){
   if(!active||active.status!=="accepted")return;
   const {data,error:messageError}=await supabase.from("messages").select("*").eq("request_id",active.id).order("created_at");
   if(messageError){setError("Não foi possível carregar as mensagens.");return;}
-  const enriched:Msg[]=await Promise.all(((data??[]) as Msg[]).map(async m=>{if(!m.media_path)return m;const {data:signed}=await supabase.storage.from("agape-chat-media").createSignedUrl(m.media_path,1800);return {...m,mediaUrl:signed?.signedUrl??null};}));
+  const enriched:Msg[]=await Promise.all(((data??[]) as Msg[]).map(async m=>{if(!m.media_path||m.view_once)return m;const {data:signed}=await supabase.storage.from("agape-chat-media").createSignedUrl(m.media_path,1800);return {...m,mediaUrl:signed?.signedUrl??null};}));
   setMessages(enriched);
   if(user)await (supabase.rpc as any)("mark_conversation_messages_read",{p_request_id:active.id});
  }
@@ -97,6 +99,7 @@ function Messages(){
  function stopRecording(){if(recorderRef.current&&recorderRef.current.state!=="inactive")recorderRef.current.stop();}
  async function send(e:FormEvent){
   e.preventDefault();if(!active||!user||(!body.trim()&&!attachment)||busy)return;
+  if(viewOnce&&!attachment){setError("A visualização única está disponível para fotografias e áudios anexados.");return;}
   if(attachment&&attachment.size>20*1024*1024){setError("O anexo não pode ultrapassar 20 MB.");return;}
   const text=body.trim()||(attachment?.type.startsWith("audio/")?"Mensagem de voz":"Fotografia");
   setBusy(true);setError("");let mediaPath:string|null=null;let uploaded=false;
@@ -113,13 +116,13 @@ function Messages(){
     const {error:uploadError}=await supabase.storage.from("agape-chat-media").upload(mediaPath,attachment,{contentType:attachment.type.split(";")[0],upsert:false});
     if(uploadError)throw new Error("Não foi possível enviar o anexo. Confirma a migração de multimédia no Supabase.");
     uploaded=true;
-    const {error:insertError}=await (supabase.from("messages" as any) as any).insert({request_id:active.id,sender_id:user.id,body:text,media_path:mediaPath,media_type:mediaType});
+    const {error:insertError}=await (supabase.from("messages" as any) as any).insert({request_id:active.id,sender_id:user.id,body:text,media_path:mediaPath,media_type:mediaType,view_once:viewOnce});
     if(insertError)throw new Error("Não foi possível enviar a mensagem.");
    }else{
     const {error:err}=await supabase.from("messages").insert({request_id:active.id,sender_id:user.id,body:text});
     if(err)throw new Error("Não foi possível enviar a mensagem.");
    }
-   setBody("");setAttachment(null);await loadMessages();
+   setBody("");setAttachment(null);setViewOnce(false);await loadMessages();
   }catch(err){if(uploaded&&mediaPath)await supabase.storage.from("agape-chat-media").remove([mediaPath]);setError(err instanceof Error?err.message:"Não foi possível enviar a mensagem.");}
   setBusy(false);
  }
@@ -128,6 +131,15 @@ function Messages(){
   setError("");const {error:err}=await supabase.from("connection_requests").update({status,updated_at:new Date().toISOString()}).eq("id",r.id).eq("receiver_id",user.id);
   if(err)setError("Não foi possível actualizar o pedido.");
   else{if(status==="accepted"){setSelected(r.id);setMobileChat(true);}await load();}
+ }
+ async function openOnce(message:Msg){
+  if(!message.view_once||message.viewed_at||!message.media_path||!user||message.sender_id===user.id)return;
+  const {data:signed,error:signedError}=await supabase.storage.from("agape-chat-media").createSignedUrl(message.media_path,60);
+  if(signedError||!signed?.signedUrl){setError("Não foi possível abrir esta mensagem. Pode já ter sido visualizada.");return;}
+  const {data:consumed,error:consumeError}=await (supabase.rpc as any)("consume_one_time_message",{p_message_id:message.id});
+  if(consumeError||consumed!==true){setError("Esta mensagem já foi aberta ou expirou.");return;}
+  setViewingOnce({id:message.id,url:signed.signedUrl,type:message.media_type==="audio"?"audio":"image"});
+  await loadMessages();
  }
  function avatar(person?:Person){
   if(person?.photo_path)return <img src={supabase.storage.from("agape-member-photos").getPublicUrl(person.photo_path).data.publicUrl} alt="" className="size-full object-cover"/>;
@@ -151,14 +163,15 @@ function Messages(){
      <div className="flex flex-1 flex-col gap-4 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-50/70 via-background to-background p-4 sm:p-6">
       {call.status!=="idle"&&<div className="rounded-2xl border bg-card p-3"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold">{call.status==="incoming"?"Chamada recebida":call.status==="connected"?"Chamada ligada":"A ligar…"}</p><p className="text-xs text-muted-foreground">{call.kind==="video"?"Videochamada":"Chamada de áudio"}</p></div><Button size="sm" variant="destructive" onClick={call.end}><PhoneOff size={15}/> Terminar</Button></div>{call.incoming&&<div className="mt-3 flex gap-2"><Button size="sm" onClick={()=>void call.accept()}>Atender</Button><Button size="sm" variant="outline" onClick={call.end}>Recusar</Button></div>}{call.kind==="video"&&<div className="mt-3 grid grid-cols-2 gap-2"><video ref={remoteMediaRef} autoPlay playsInline className="aspect-video w-full rounded-lg bg-black"/><video ref={localMediaRef} autoPlay muted playsInline className="aspect-video w-full rounded-lg bg-black"/></div>}{call.kind==="audio"&&<audio ref={remoteAudioRef} autoPlay/>}</div> }
       <div className="mx-auto max-w-sm rounded-2xl border bg-card/90 px-4 py-3 text-center shadow-sm"><ShieldCheck className="mx-auto text-emerald-800" size={20}/><p className="mt-2 text-xs font-semibold">Um espaço para conhecer com respeito</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Sê autêntico, respeita os limites e não partilhes dados financeiros ou códigos pessoais.</p></div>
-      {messages.map((m,i)=>{const own=m.sender_id===user?.id;const samePrevious=i>0&&messages[i-1]?.sender_id===m.sender_id;return <div key={m.id} className={"flex w-full "+(own?"justify-end":"justify-start")}><div className={"max-w-[86%] sm:max-w-[72%] "+(samePrevious?"":"pt-1")}><div className={"rounded-2xl px-4 py-3 shadow-sm "+(own?"rounded-br-md bg-emerald-800 text-white":"rounded-bl-md border bg-card text-foreground")}>{m.media_type==="image"&&m.mediaUrl&&<img src={m.mediaUrl} alt="Imagem partilhada" className="mb-2 max-h-72 rounded-xl object-contain"/>}{m.media_type==="audio"&&m.mediaUrl&&<audio src={m.mediaUrl} controls className="mb-2 max-w-full"/>}<p className="whitespace-pre-wrap break-words text-sm leading-6">{m.body}</p><p className={"mt-1 text-right text-[10px] "+(own?"text-emerald-100/80":"text-muted-foreground")}>{time(m.created_at)} {own&&<span className="ml-1 inline-flex align-middle" title={m.read_at?"Lida":"Enviada"}>{m.read_at?<CheckCheck size={12}/>:<Check size={12}/>}</span>}</p></div></div></div>;})}
+      {messages.map((m,i)=>{const own=m.sender_id===user?.id;const samePrevious=i>0&&messages[i-1]?.sender_id===m.sender_id;return <div key={m.id} className={"flex w-full "+(own?"justify-end":"justify-start")}><div className={"max-w-[86%] sm:max-w-[72%] "+(samePrevious?"":"pt-1")}><div className={"rounded-2xl px-4 py-3 shadow-sm "+(own?"rounded-br-md bg-emerald-800 text-white":"rounded-bl-md border bg-card text-foreground")}>{m.view_once?(own?<p className="mb-2 text-xs font-medium">{m.viewed_at?"✓ Visualização única aberta":"◉ Fotografia/áudio de visualização única enviado"}</p>:m.viewed_at?<p className="mb-2 text-xs">Esta mensagem já foi aberta.</p>:<button type="button" onClick={()=>void openOnce(m)} className="mb-2 flex items-center gap-2 rounded-xl bg-black/10 px-4 py-3 text-sm font-semibold hover:bg-black/15">◉ Abrir uma vez</button>):<>{m.media_type==="image"&&m.mediaUrl&&<img src={m.mediaUrl} alt="Imagem partilhada" className="mb-2 max-h-72 rounded-xl object-contain"/>}{m.media_type==="audio"&&m.mediaUrl&&<audio src={m.mediaUrl} controls className="mb-2 max-w-full"/>}</>}<p className="whitespace-pre-wrap break-words text-sm leading-6">{m.body}</p><p className={"mt-1 text-right text-[10px] "+(own?"text-emerald-100/80":"text-muted-foreground")}>{time(m.created_at)} {own&&<span className="ml-1 inline-flex align-middle" title={m.read_at?"Lida":"Enviada"}>{m.read_at?<CheckCheck size={12}/>:<Check size={12}/>}</span>}</p></div></div></div>;})}
       {messages.length===0&&<div className="my-auto text-center"><div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-900"><MessageCircle size={27}/></div><h3 className="mt-4 font-semibold">Começa uma boa conversa</h3><p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">Uma pergunta sincera pode ser o início de uma história bonita.</p></div>}
       <div ref={endRef}/>
      </div>
-     <form onSubmit={send} className="border-t bg-background p-3 sm:p-4">{showEmojis&&<div className="mb-2 flex flex-wrap gap-2 rounded-xl border bg-card p-2">{["❤️","🙏","😊","😂","😍","🥰","👏","🙌","✨","😇","💍","💬"].map(emoji=><button type="button" key={emoji} className="rounded-lg p-1.5 text-xl hover:bg-muted" onClick={()=>setBody(v=>v+emoji)}>{emoji}</button>)}</div>}<div className="flex items-end gap-2 rounded-2xl border bg-muted/40 p-2 focus-within:border-emerald-700/50"><Button type="button" size="icon" variant="ghost" className="size-9 shrink-0" aria-label="Adicionar emoji" onClick={()=>setShowEmojis(v=>!v)}><Smile size={19}/></Button><label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" title="Anexar fotografia ou áudio"><Paperclip size={18}/><input type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/x-m4a" className="sr-only" disabled={busy||recording} onChange={e=>setAttachment(e.target.files?.[0]??null)}/></label><Button type="button" size="icon" variant={recording?"destructive":"ghost"} className="size-10 shrink-0" disabled={busy} onClick={()=>recording?stopRecording():void startRecording()} aria-label={recording?"Parar gravação":"Gravar nota de voz"} title={recording?"Parar gravação":"Gravar nota de voz"}>{recording?<Square size={16}/>:<Mic size={18}/>}</Button><textarea aria-label="Escrever mensagem" rows={1} className="max-h-28 min-h-10 min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground" value={body} onChange={e=>setBody(e.target.value)} maxLength={4000} placeholder="Escreve uma mensagem…"/><Button type="submit" size="icon" className="size-10 shrink-0 rounded-xl bg-emerald-800 hover:bg-emerald-900" disabled={busy||(!body.trim()&&!attachment)} aria-label="Enviar mensagem">{busy?<span className="text-xs">…</span>:<Send size={17}/>}</Button></div>{attachment&&<div className="mt-2 flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-xs"><span className="truncate">{attachment.name}</span><button type="button" onClick={()=>setAttachment(null)} aria-label="Remover anexo"><X size={14}/></button></div>}<p className="mt-2 px-1 text-[10px] text-muted-foreground">Fotografias e notas de voz até 20 MB · As mensagens passam por moderação de segurança.</p></form>
+     <form onSubmit={send} className="border-t bg-background p-3 sm:p-4">{showEmojis&&<div className="mb-2 flex flex-wrap gap-2 rounded-xl border bg-card p-2">{["❤️","🙏","😊","😂","😍","🥰","👏","🙌","✨","😇","💍","💬"].map(emoji=><button type="button" key={emoji} className="rounded-lg p-1.5 text-xl hover:bg-muted" onClick={()=>setBody(v=>v+emoji)}>{emoji}</button>)}</div>}<div className="flex items-end gap-2 rounded-2xl border bg-muted/40 p-2 focus-within:border-emerald-700/50"><Button type="button" size="icon" variant="ghost" className="size-9 shrink-0" aria-label="Adicionar emoji" onClick={()=>setShowEmojis(v=>!v)}><Smile size={19}/></Button><label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" title="Anexar fotografia ou áudio"><Paperclip size={18}/><input type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/x-m4a" className="sr-only" disabled={busy||recording} onChange={e=>setAttachment(e.target.files?.[0]??null)}/></label><Button type="button" size="icon" variant={recording?"destructive":"ghost"} className="size-10 shrink-0" disabled={busy} onClick={()=>recording?stopRecording():void startRecording()} aria-label={recording?"Parar gravação":"Gravar nota de voz"} title={recording?"Parar gravação":"Gravar nota de voz"}>{recording?<Square size={16}/>:<Mic size={18}/>}</Button><textarea aria-label="Escrever mensagem" rows={1} className="max-h-28 min-h-10 min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground" value={body} onChange={e=>setBody(e.target.value)} maxLength={4000} placeholder="Escreve uma mensagem…"/><Button type="submit" size="icon" className="size-10 shrink-0 rounded-xl bg-emerald-800 hover:bg-emerald-900" disabled={busy||(!body.trim()&&!attachment)} aria-label="Enviar mensagem">{busy?<span className="text-xs">…</span>:<Send size={17}/>}</Button></div>{attachment&&<div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs"><span className="truncate">{attachment.name}</span><div className="flex items-center gap-2"><label className="flex items-center gap-1.5"><input type="checkbox" checked={viewOnce} onChange={e=>setViewOnce(e.target.checked)}/> Visualização única</label><button type="button" onClick={()=>{setAttachment(null);setViewOnce(false);}} aria-label="Remover anexo"><X size={14}/></button></div></div>}<p className="mt-2 px-1 text-[10px] text-muted-foreground">Fotografias e notas de voz até 20 MB · As mensagens passam por moderação de segurança.</p></form>
     </>:<div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center"><div className="grid size-20 place-items-center rounded-3xl bg-emerald-50 text-emerald-900"><MessageCircle size={34}/></div><h2 className="mt-5 text-xl font-semibold">As conversas começam com uma conexão</h2><p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Quando duas pessoas demonstram interesse mútuo e confirmam o Match, podem conversar aqui em privado.</p><p className="mt-5 inline-flex items-center gap-2 text-xs text-emerald-800"><ShieldCheck size={14}/> Respeito, fé e segurança em primeiro lugar</p></div>}
    </div>
   </div>
+  {viewingOnce&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Mensagem de visualização única"><button type="button" className="absolute right-4 top-4 rounded-full bg-white/15 px-4 py-2 text-sm text-white" onClick={()=>setViewingOnce(null)}>Fechar ✕</button><div className="max-h-[85vh] max-w-3xl">{viewingOnce.type==="image"?<img src={viewingOnce.url} alt="Mensagem de visualização única" className="max-h-[80vh] max-w-full rounded-xl object-contain"/>:<audio src={viewingOnce.url} controls autoPlay className="w-full"/>}<p className="mt-3 text-center text-xs text-white/70">Esta mensagem só pode ser aberta uma vez nesta conversa.</p></div></div>}
   <p className="mt-4 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground"><ShieldAlert size={14}/> Nunca envies dinheiro a pessoas que conheceste online. Denuncia pedidos suspeitos.</p>
  </section>;
 }
