@@ -838,6 +838,7 @@ export type Database = {
           media_type: string
           music_name: string | null
           music_path: string | null
+          music_url: string | null
           storage_path: string
           user_id: string
         }
@@ -850,6 +851,7 @@ export type Database = {
           media_type: string
           music_name?: string | null
           music_path?: string | null
+          music_url?: string | null
           storage_path: string
           user_id: string
         }
