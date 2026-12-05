@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEve
 import {Link} from "@tanstack/react-router";
 import {Camera, ChevronLeft, ChevronRight, Music2, Pause, Play, Plus, RefreshCw, Trash2, X} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {ImageEditor} from "@/components/media/image-editor";
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
@@ -163,6 +164,7 @@ function StoryPlayback({story, onNext, onPrevious, children}: {story: Story; onN
 function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: () => void; onPublished: () => void}) {
   const {user} = useAuth();
   const [file, setFile] = useState<File | null>(null);
+  const [editingFile,setEditingFile]=useState<File|null>(null);
   const [music, setMusic] = useState<File | null>(null);
   const [musicQuery,setMusicQuery]=useState("");
   const [musicTracks,setMusicTracks]=useState<Array<{trackId:number;trackName:string;artistName:string;previewUrl:string}>>([]);
@@ -180,7 +182,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
     if (!chosen) return;
     const issue = storyFileError(chosen, isMusic);
     if (issue) {setError(issue); return;}
-    setError(""); if (isMusic) {setMusic(chosen);setSelectedTrack(null);} else {setFile(chosen);setSelectedTrack(null);setMusic(null);}
+    setError(""); if (isMusic) {setMusic(chosen);setSelectedTrack(null);} else if(chosen.type.startsWith("image/")){setEditingFile(chosen);}else{setFile(chosen);setSelectedTrack(null);setMusic(null);}
   }
   async function publish(event: FormEvent) {
     event.preventDefault(); if (!user || !file || busy) return;
@@ -205,7 +207,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   }
   return <Dialog open={open} onOpenChange={value => {if (!value && !busy) onClose();}}><DialogContent className="max-h-[90dvh] w-[calc(100%-24px)] overflow-y-auto rounded-lg">
     <DialogTitle>Criar Story</DialogTitle><DialogDescription>Disponível durante 24 horas.</DialogDescription>
-    <form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
+    {editingFile&&<ImageEditor file={editingFile} onCancel={()=>setEditingFile(null)} onSave={edited=>{setFile(edited);setEditingFile(null);setSelectedTrack(null);setMusic(null);}}/>}<form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
       {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(music)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}
       <Button type="button" variant="outline" asChild><label className="cursor-pointer"><Camera size={18}/>{file ? "Trocar fotografia ou vídeo" : "Fotografia ou vídeo"}<input aria-label="Fotografia ou vídeo do Story" className="sr-only" type="file" accept={[...storyImageTypes, ...storyVideoTypes].join(",")} onChange={event => choose(event)}/></label></Button>
       <textarea aria-label="Legenda do Story" placeholder="Adiciona uma legenda…" value={caption} onChange={event => setCaption(event.target.value)} maxLength={500} rows={2} className="w-full rounded-md border bg-background p-3 text-sm"/>
