@@ -843,6 +843,8 @@ export type Database = {
           music_name: string | null
           music_path: string | null
           music_url: string | null
+          music_start: number
+          music_end: number
           storage_path: string
           user_id: string
         }
@@ -856,6 +858,8 @@ export type Database = {
           music_name?: string | null
           music_path?: string | null
           music_url?: string | null
+          music_start?: number
+          music_end?: number
           storage_path: string
           user_id: string
         }
