@@ -55,6 +55,7 @@ Depois de o esquema principal existir, aplica os ficheiros de `supabase/migratio
 5. `20261129000500_community_notifications_and_verification.sql`
 6. `20261129000600_social_notifications_verification_chat_media.sql`
 7. `20261205000100_story_music_presence_church.sql`
+8. `20261205000200_chat_media_and_calls.sql`
 
 O último ficheiro cria também a tabela e a notificação de Super Likes, activa as notificações em tempo real e permite actualizações automáticas dos Stories. Sem aplicar estas migrações, funcionalidades como Stories, reacções, Super Likes, notificações e anexos no chat podem apresentar erros de tabela, bucket ou permissões.
 
@@ -69,4 +70,4 @@ supabase functions deploy verify-profile-photo --project-ref yqhwkmmvbajxehlbaas
 A função de moderação é chamada antes de publicar posts, comentários e enviar mensagens. Se a função ou a chave não estiver disponível, o conteúdo não é enviado. A função de fotografias rejeita imagens que não mostrem um rosto claramente visível, bem como imagens inadequadas. A revisão automática pode errar e não constitui verificação de identidade nem prova de idade.
 
 ## Privacidade
-O conteúdo de publicações, comentários e mensagens submetido à moderação é enviado ao fornecedor de moderação por IA para análise. Esta utilização deve estar descrita na política de privacidade e nos termos da plataforma. A política pública de privacidade está disponível em /privacidade. A igreja frequentada é um campo obrigatório na conclusão do perfil. Os Stories permitem pesquisar e pré-escutar amostras musicais do catálogo Apple/iTunes; a disponibilidade de faixas depende do catálogo regional e os previews têm duração limitada.
+O conteúdo de publicações, comentários e mensagens submetido à moderação é enviado ao fornecedor de moderação por IA para análise. Esta utilização deve estar descrita na política de privacidade e nos termos da plataforma. A política pública de privacidade está disponível em /privacidade. A igreja frequentada é um campo obrigatório na conclusão do perfil. Os Stories permitem pesquisar e pré-escutar amostras musicais do catálogo Apple/iTunes; a disponibilidade de faixas depende do catálogo regional e os previews têm duração limitada. O chat usa Supabase Realtime para sinalização WebRTC de chamadas de áudio e vídeo; para ligações estáveis em redes com NAT/firewalls restritivos, configura também um serviço TURN. O chat requer a migração `20261205000200_chat_media_and_calls.sql` para políticas de mensagens, bucket privado de anexos e publicação Realtime.
