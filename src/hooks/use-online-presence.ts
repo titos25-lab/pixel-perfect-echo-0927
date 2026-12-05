@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {createElement,useEffect,useState} from "react";
 import {supabase} from "@/integrations/supabase/client";
 
 type PresenceState=Record<string,Array<{user_id?:string;online_at?:string}>>;
@@ -16,5 +16,5 @@ export function useOnlinePresence(userId:string|undefined){
  return online;
 }
 export function OnlineDot({online}:{online:boolean}){
- return <span title={online?"Online":"Offline"} aria-label={online?"Online":"Offline"} className={`inline-block size-2.5 shrink-0 rounded-full ring-2 ring-background ${online?"bg-emerald-500":"bg-zinc-400"}`}/>;
+ return createElement("span",{title:online?"Online":"Offline","aria-label":online?"Online":"Offline",className:`inline-block size-2.5 shrink-0 rounded-full ring-2 ring-background ${online?"bg-emerald-500":"bg-zinc-400"}`});
 }
