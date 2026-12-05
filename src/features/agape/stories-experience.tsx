@@ -33,7 +33,7 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
     try {
       // music_url was added by a later migration. Retry without it on older Supabase schemas
       // so existing Stories remain visible while the database migration is being applied.
-      let query = await supabase.from("stories")
+      const query = await supabase.from("stories")
         .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name,music_url")
         .gt("expires_at", new Date().toISOString()).order("created_at", {ascending: false}).limit(100);
       let rows = (query.data ?? []) as Array<{id:string;user_id:string;storage_path:string;media_type:string;caption:string;created_at:string;expires_at:string;music_path:string|null;music_name:string|null;music_url?:string|null}>;
