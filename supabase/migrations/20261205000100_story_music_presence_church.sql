@@ -24,7 +24,3 @@ END $$;
 DROP TRIGGER IF EXISTS prepare_story_expiry_and_music ON public.stories;
 CREATE TRIGGER prepare_story_expiry_and_music BEFORE INSERT ON public.stories
 FOR EACH ROW EXECUTE FUNCTION public.prepare_story_expiry_and_music();
-
--- Church is required for every active member profile; existing members must complete it.
-ALTER TABLE public.member_profiles ADD CONSTRAINT member_profiles_church_required
- CHECK (NOT is_active OR length(btrim(church_name)) > 0) NOT VALID;
