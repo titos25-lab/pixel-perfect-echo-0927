@@ -15,6 +15,6 @@ export function activeStories<T extends {expires_at: string}>(stories: T[], now 
 }
 export type Story = {
   id: string; user_id: string; storage_path: string; media_type: string; caption: string;
-  created_at: string; expires_at: string; music_path: string | null; music_name: string | null; music_url?: string | null; music_start?:number|null; music_end?:number|null; music_start?:number|null; music_end?:number|null;
+  created_at: string; expires_at: string; music_path: string | null; music_name: string | null; music_url?: string | null; music_start?:number|null; music_end?:number|null;
   url: string; musicUrl: string | null; musicStart?:number; musicEnd?:number; name: string;
 };
