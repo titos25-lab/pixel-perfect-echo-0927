@@ -13,12 +13,13 @@ export function usePeerCall(roomId:string,userId?:string){
  const peerRef=useRef<RTCPeerConnection|null>(null);
  const localRef=useRef<MediaStream|null>(null);
  const queuedIce=useRef<RTCIceCandidateInit[]>([]);
+ const offerRef=useRef<RTCSessionDescriptionInit|null>(null);
  const send=useCallback((event:string,payload:Signal)=>channelRef.current?.send({type:"broadcast",event,payload}),[]);
  const cleanup=useCallback(async(notify=false)=>{
   if(notify)await send("call-end",{from:userId});
   peerRef.current?.close();peerRef.current=null;
   localRef.current?.getTracks().forEach(t=>t.stop());localRef.current=null;
-  setLocalStream(null);setRemoteStream(null);setIncoming(null);setStatus("idle");queuedIce.current=[];
+  setLocalStream(null);setRemoteStream(null);setIncoming(null);setStatus("idle");queuedIce.current=[];offerRef.current=null;
  },[send,userId]);
  const makePeer=useCallback((stream:MediaStream)=>{
   const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
@@ -32,7 +33,7 @@ export function usePeerCall(roomId:string,userId?:string){
   if(!roomId||!userId)return;
   const channel=supabase.channel("agape-call-"+roomId,{config:{broadcast:{self:false}}});
   channelRef.current=channel;
-  channel.on("broadcast",{event:"call-offer"},({payload})=>{if(payload?.from!==userId){setIncoming(payload?.kind==="video"?"video":"audio");setStatus("incoming");}});
+  channel.on("broadcast",{event:"call-offer"},({payload})=>{if(payload?.from!==userId){offerRef.current=payload?.description??null;setIncoming(payload?.kind==="video"?"video":"audio");setStatus("incoming");}});
   channel.on("broadcast",{event:"call-answer"},async({payload})=>{if(payload?.from===userId||!payload?.description)return;const pc=peerRef.current;if(!pc)return;await pc.setRemoteDescription(payload.description);for(const candidate of queuedIce.current.splice(0))await pc.addIceCandidate(candidate);});
   channel.on("broadcast",{event:"call-ice"},async({payload})=>{if(payload?.from===userId||!payload?.candidate)return;const pc=peerRef.current;if(!pc?.remoteDescription){queuedIce.current.push(payload.candidate);return;}try{await pc.addIceCandidate(payload.candidate);}catch(error){console.warn("[Ágape call] ICE candidate ignored",error);}});
   channel.on("broadcast",{event:"call-end"},({payload})=>{if(payload?.from!==userId)void cleanup(false);});
@@ -45,22 +46,9 @@ export function usePeerCall(roomId:string,userId?:string){
  },[cleanup,makePeer,send,userId]);
  const accept=useCallback(async()=>{
   if(!incoming)return;
-  try{const nextKind=incoming;const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);const channel=channelRef.current;if(!channel)throw new Error("Canal de chamada indisponível.");
-   // The offer is requested again by the caller after the receiver signals readiness.
-   await send("call-ready",{kind:nextKind,from:userId});setStatus("connected");
+  try{const nextKind=incoming;const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);if(!offerRef.current)throw new Error("A chamada já não está disponível.");await pc.setRemoteDescription(offerRef.current);for(const candidate of queuedIce.current.splice(0))await pc.addIceCandidate(candidate);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await send("call-answer",{description:answer,from:userId});setStatus("calling");
   }catch(error){console.error("[Ágape call]",error);await cleanup(true);}
  },[incoming,makePeer,send,userId,cleanup]);
- useEffect(()=>{
-  const channel=channelRef.current;if(!channel)return;
-  const handler=async({payload}:any)=>{
-   if(payload?.from===userId||!payload?.description||!localRef.current)return;
-   const pc=peerRef.current;if(!pc)return;
-   await pc.setRemoteDescription(payload.description);
-   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
-   await send("call-answer",{description:answer,from:userId});
-  };
-  channel.on("broadcast",{event:"call-offer"},handler);
- },[send,userId,roomId]);
  const end=useCallback(()=>cleanup(true),[cleanup]);
  return {status,kind,incoming,localStream,remoteStream,start,accept,end};
 }
