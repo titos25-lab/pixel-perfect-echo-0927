@@ -103,10 +103,29 @@ function Messages(){
   if(attachment&&attachment.size>20*1024*1024){setError("O anexo não pode ultrapassar 20 MB.");return;}
   const text=body.trim()||(attachment?.type.startsWith("audio/")?"Mensagem de voz":"Fotografia");
   setBusy(true);setError("");let mediaPath:string|null=null;let uploaded=false;
-  let moderation:any;
-  try{const result=await supabase.functions.invoke("moderate-content",{body:{text,content_type:"private_message"}});if(result.error)throw result.error;moderation=result.data;}
-  catch(issue){const detail=issue instanceof Error?issue.message:"serviço indisponível";setError("A mensagem não foi enviada porque a moderação não respondeu ("+detail+"). Tenta novamente mais tarde.");setBusy(false);return;}
-  if(moderation?.flagged){setError("Esta mensagem não está de acordo com os princípios da comunidade Ágape.");setBusy(false);return;}
+  // Keep chat available if the moderation Edge Function is temporarily unavailable.
+  // Apply a conservative local safety check as a fallback; server moderation remains preferred.
+  const localBlocked=[
+   /\\b(vou|vamos|quero)\\s+(te\\s+)?(matar|assassinar|violar)\\b/i,
+   /\\b(mata|matem|assassina|assassinem)\\s+(essa|este|essas|estes)?\\s*(pessoa|gente|grupo)\\b/i,
+   /\\b(suicida-te|comete\\s+suicidio|deves\\s+morrer|mereces\\s+morrer)\\b/i,
+   /\\b(abusar\\s+sexualmente|violentar\\s+sexualmente|explorar\\s+sexualmente)\\b/i,
+   /\\b(heil\\s+hitler|gas\\s+the\\s+jews)\\b/i,
+  ];
+  const normalizedText=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+  let moderation:any=null;
+  try{
+   const result=await supabase.functions.invoke("moderate-content",{body:{text,content_type:"private_message"}});
+   if(result.error)throw result.error;
+   moderation=result.data;
+  }catch{
+   moderation={flagged:localBlocked.some(pattern=>pattern.test(normalizedText)),moderation_method:"local-fallback"};
+  }
+  if(moderation?.flagged||localBlocked.some(pattern=>pattern.test(normalizedText))){
+   setError("Esta mensagem não está de acordo com os princípios da comunidade Ágape.");
+   setBusy(false);
+   return;
+  }
   try{
    let mediaType:"image"|"audio"|null=null;
    if(attachment){
