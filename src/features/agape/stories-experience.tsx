@@ -44,7 +44,7 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
           supabase.storage.from(storyBucket).createSignedUrl(row.storage_path, 1800),
           row.music_path ? supabase.storage.from(storyBucket).createSignedUrl(row.music_path, 1800) : null,
         ]);
-        return {...row, url: media.data?.signedUrl ?? "", musicUrl: row.music_url ?? music?.data?.signedUrl ?? null, name: names.get(row.user_id) || "Membro Ágape"};
+        return {...row, url: media.data?.signedUrl ?? "", musicUrl: (row as typeof row & {music_url?:string|null}).music_url ?? music?.data?.signedUrl ?? null, name: names.get(row.user_id) || "Membro Ágape"};
       }));
       setStories(resolved);
     } catch (issue) {setError(issue instanceof Error ? issue.message : "Não foi possível carregar os Stories.");}
