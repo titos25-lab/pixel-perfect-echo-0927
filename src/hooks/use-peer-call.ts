@@ -23,7 +23,12 @@ export function usePeerCall(roomId:string,userId?:string){
   setLocalStream(null);setRemoteStream(null);setIncoming(null);setStatus("idle");queuedIce.current=[];offerRef.current=null;
  },[send,userId]);
  const makePeer=useCallback((stream:MediaStream)=>{
-  const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
+  const turnUrl=import.meta.env.VITE_TURN_URL as string|undefined;
+  const turnUser=import.meta.env.VITE_TURN_USERNAME as string|undefined;
+  const turnCredential=import.meta.env.VITE_TURN_CREDENTIAL as string|undefined;
+  const iceServers:RTCIceServer[]=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}];
+  if(turnUrl)iceServers.push({urls:turnUrl,username:turnUser,credential:turnCredential});
+  const pc=new RTCPeerConnection({iceServers});
   peerRef.current=pc;stream.getTracks().forEach(track=>pc.addTrack(track,stream));
   pc.ontrack=event=>{const [remote]=event.streams;if(remote)setRemoteStream(remote);};
   pc.onicecandidate=event=>{if(event.candidate)void send("call-ice",{candidate:event.candidate.toJSON(),from:userId});};
@@ -43,7 +48,7 @@ export function usePeerCall(roomId:string,userId?:string){
  },[roomId,userId,cleanup]);
  const start=useCallback(async(nextKind:CallKind)=>{
   try{if(!ready)throw new Error("A ligação de chamadas ainda está a preparar-se.");setKind(nextKind);const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);const offer=await pc.createOffer();await pc.setLocalDescription(offer);setStatus("calling");await send("call-offer",{description:offer,kind:nextKind,from:userId});}
-  catch(error){console.error("[Ágape call]",error);await cleanup(false);throw new Error("Não foi possível iniciar a chamada. Verifica as permissões do microfone/câmara.");}
+  catch(error){console.error("[Ágape call]",error);await cleanup(false);throw new Error(error instanceof Error?error.message:"Não foi possível iniciar a chamada. Verifica as permissões do microfone/câmara.");}
  },[cleanup,makePeer,send,userId,ready]);
  const accept=useCallback(async()=>{
   if(!incoming)return;
