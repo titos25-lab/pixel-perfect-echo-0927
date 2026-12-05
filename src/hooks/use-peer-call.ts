@@ -5,6 +5,7 @@ type CallKind="audio"|"video";
 type Signal={description?:RTCSessionDescriptionInit;candidate?:RTCIceCandidateInit;kind?:CallKind;from?:string};
 export function usePeerCall(roomId:string,userId?:string){
  const [status,setStatus]=useState<"idle"|"calling"|"incoming"|"connected">("idle");
+ const [ready,setReady]=useState(false);
  const [kind,setKind]=useState<CallKind>("audio");
  const [remoteStream,setRemoteStream]=useState<MediaStream|null>(null);
  const [localStream,setLocalStream]=useState<MediaStream|null>(null);
@@ -37,18 +38,18 @@ export function usePeerCall(roomId:string,userId?:string){
   channel.on("broadcast",{event:"call-answer"},async({payload})=>{if(payload?.from===userId||!payload?.description)return;const pc=peerRef.current;if(!pc)return;await pc.setRemoteDescription(payload.description);for(const candidate of queuedIce.current.splice(0))await pc.addIceCandidate(candidate);});
   channel.on("broadcast",{event:"call-ice"},async({payload})=>{if(payload?.from===userId||!payload?.candidate)return;const pc=peerRef.current;if(!pc?.remoteDescription){queuedIce.current.push(payload.candidate);return;}try{await pc.addIceCandidate(payload.candidate);}catch(error){console.warn("[Ágape call] ICE candidate ignored",error);}});
   channel.on("broadcast",{event:"call-end"},({payload})=>{if(payload?.from!==userId)void cleanup(false);});
-  void channel.subscribe();
-  return()=>{void cleanup(false);void supabase.removeChannel(channel);channelRef.current=null;};
+  void channel.subscribe(state=>setReady(state==="SUBSCRIBED"));
+  return()=>{setReady(false);void cleanup(false);void supabase.removeChannel(channel);channelRef.current=null;};
  },[roomId,userId,cleanup]);
  const start=useCallback(async(nextKind:CallKind)=>{
-  try{setKind(nextKind);const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);const offer=await pc.createOffer();await pc.setLocalDescription(offer);setStatus("calling");await send("call-offer",{description:offer,kind:nextKind,from:userId});}
+  try{if(!ready)throw new Error("A ligação de chamadas ainda está a preparar-se.");setKind(nextKind);const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);const offer=await pc.createOffer();await pc.setLocalDescription(offer);setStatus("calling");await send("call-offer",{description:offer,kind:nextKind,from:userId});}
   catch(error){console.error("[Ágape call]",error);await cleanup(false);throw new Error("Não foi possível iniciar a chamada. Verifica as permissões do microfone/câmara.");}
- },[cleanup,makePeer,send,userId]);
+ },[cleanup,makePeer,send,userId,ready]);
  const accept=useCallback(async()=>{
   if(!incoming)return;
-  try{const nextKind=incoming;const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);if(!offerRef.current)throw new Error("A chamada já não está disponível.");await pc.setRemoteDescription(offerRef.current);for(const candidate of queuedIce.current.splice(0))await pc.addIceCandidate(candidate);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await send("call-answer",{description:answer,from:userId});setStatus("calling");
+  try{const nextKind=incoming;setKind(nextKind);const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:nextKind==="video"});localRef.current=stream;setLocalStream(stream);const pc=makePeer(stream);if(!offerRef.current)throw new Error("A chamada já não está disponível.");await pc.setRemoteDescription(offerRef.current);for(const candidate of queuedIce.current.splice(0))await pc.addIceCandidate(candidate);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await send("call-answer",{description:answer,from:userId});setStatus("calling");
   }catch(error){console.error("[Ágape call]",error);await cleanup(true);}
  },[incoming,makePeer,send,userId,cleanup]);
  const end=useCallback(()=>cleanup(true),[cleanup]);
- return {status,kind,incoming,localStream,remoteStream,start,accept,end};
+ return {status,kind,incoming,localStream,remoteStream,ready,start,accept,end};
 }
