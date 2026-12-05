@@ -24,7 +24,7 @@ function Feed(){
  const [comments,setComments]=useState<Record<string,Comment[]>>({});const [drafts,setDrafts]=useState<Record<string,string>>({});
  const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);const [reactions,setReactions]=useState<Record<string,Record<string,number>>>({});const [myReactions,setMyReactions]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [actionBusy,setActionBusy]=useState("");
- const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const [error,setError]=useState("");const [notice,setNotice]=useState("");const [showEmojis,setShowEmojis]=useState(false);
  async function load(){
   const [postResult,coupleResult]=await Promise.all([
    supabase.from("posts").select("id,author_id,body,image_url,created_at").order("created_at",{ascending:false}).limit(50),
@@ -129,7 +129,7 @@ function Feed(){
   <StoriesExperience compact/>
   <form onSubmit={publish} className="feed-composer">
    <label htmlFor="post-body" className="text-sm font-semibold">Nova publicação</label>
-   <textarea id="post-body" disabled={busy} className="mt-3 min-h-24 w-full rounded-md border bg-card p-3 text-sm" maxLength={3000} value={body} onChange={e=>setBody(e.target.value)} placeholder="O que gostarias de partilhar?"/>
+   <textarea id="post-body" disabled={busy} className="mt-3 min-h-24 w-full rounded-md border bg-card p-3 text-sm" maxLength={3000} value={body} onChange={e=>setBody(e.target.value)} placeholder="O que gostarias de partilhar? Adiciona uma frase, versículo ou reflexão…"/><div className="mt-2 flex flex-wrap items-center gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>setShowEmojis(v=>!v)}>😊 Emojis</Button>{showEmojis&&["❤️","🙏","😊","😂","😍","🥰","👏","🙌","✨","😇","💍","💬","🕊️","📖"].map(emoji=><button type="button" key={emoji} className="rounded-lg p-1 text-xl hover:bg-muted" onClick={()=>setBody(v=>v+emoji)}>{emoji}</button>)}</div>
    {preview&&<div className="relative mt-3 overflow-hidden rounded-lg bg-muted"><img src={preview} alt="Pré-visualização da publicação" className="max-h-[420px] w-full object-contain"/><Button type="button" aria-label="Remover fotografia" disabled={busy} onClick={()=>setPhoto(null)} variant="secondary" size="icon" className="absolute right-2 top-2"><X size={17}/></Button></div>}
    <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><Button type="button" variant="outline" disabled={busy} asChild><label><ImagePlus size={17}/> Adicionar foto<input aria-label="Fotografia da publicação" disabled={busy} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto}/></label></Button><span className="text-xs text-muted-foreground">{body.length}/3000</span></div><Button type="submit" disabled={busy||!canPublish(body,Boolean(photo))}>{busy?"A publicar…":"Publicar"}<Send size={15}/></Button></div>
    <p className="mt-2 text-xs text-muted-foreground">JPG, PNG ou WebP · até 15 MB</p>
