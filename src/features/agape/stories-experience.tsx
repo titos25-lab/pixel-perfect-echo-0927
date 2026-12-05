@@ -31,11 +31,21 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
     if (!user) return;
     setError("");
     try {
-      const {data, error: issue} = await supabase.from("stories")
+      // music_url was added by a later migration. Retry without it on older Supabase schemas
+      // so existing Stories remain visible while the database migration is being applied.
+      let query = await supabase.from("stories")
         .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name,music_url")
         .gt("expires_at", new Date().toISOString()).order("created_at", {ascending: false}).limit(100);
-      if (issue) throw new Error("Não foi possível carregar os Stories.");
-      const rows = data ?? [];
+      let rows: Array<{id:string;user_id:string;storage_path:string;media_type:string;caption:string;created_at:string;expires_at:string;music_path:string|null;music_name:string|null;music_url?:string|null}> = (query.data ?? []) as typeof rows;
+      if (query.error && /music_url|column.*does not exist|schema cache/i.test(query.error.message)) {
+        const legacy = await supabase.from("stories")
+          .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name")
+          .gt("expires_at", new Date().toISOString()).order("created_at", {ascending: false}).limit(100);
+        if (legacy.error) throw new Error("Stories: " + legacy.error.message);
+        rows = (legacy.data ?? []).map(row => ({...row, music_url:null}));
+      } else if (query.error) {
+        throw new Error("Stories: " + query.error.message);
+      }
       const ids = [...new Set(rows.map(row => row.user_id))];
       const profiles = ids.length ? await supabase.from("member_profiles").select("user_id,display_name").in("user_id", ids) : null;
       const names = new Map(profiles?.data?.map(profile => [profile.user_id, profile.display_name]));
@@ -163,7 +173,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   const [error, setError] = useState("");
   const preview = usePreview(file); const musicPreview = usePreview(music);
   useEffect(()=>{if(!file)return;setMusicQuery(file.type.startsWith("video/")?"trending pop":"gospel worship");void searchTracks(file.type.startsWith("video/")?"trending pop":"gospel worship");},[file]);
-  async function searchTracks(term:string){setSearchingMusic(true);try{const response=await fetch("https://itunes.apple.com/search?term="+encodeURIComponent(term)+"&entity=song&limit=12&country=MZ");if(!response.ok)throw new Error("Pesquisa indisponível");const data=await response.json() as {results?:Array<{trackId:number;trackName:string;artistName:string;previewUrl?:string}>};setMusicTracks((data.results??[]).filter((track):track is {trackId:number;trackName:string;artistName:string;previewUrl:string}=>typeof track.previewUrl==="string").map(track=>({trackId:track.trackId,trackName:track.trackName,artistName:track.artistName,previewUrl:track.previewUrl})));}catch{setMusicTracks([]);}finally{setSearchingMusic(false);}}
+  async function searchTracks(term:string){setSearchingMusic(true);try{const endpoint=(country:string)=>"https://itunes.apple.com/search?term="+encodeURIComponent(term)+"&entity=song&limit=15&country="+country;let response=await fetch(endpoint("MZ"));if(!response.ok)throw new Error("Pesquisa indisponível");let data=await response.json() as {results?:Array<{trackId:number;trackName:string;artistName:string;previewUrl?:string}>};if(!(data.results??[]).some(track=>track.previewUrl)){response=await fetch(endpoint("US"));if(!response.ok)throw new Error("Pesquisa indisponível");data=await response.json() as typeof data;}setMusicTracks((data.results??[]).filter((track):track is {trackId:number;trackName:string;artistName:string;previewUrl:string}=>typeof track.previewUrl==="string").map(track=>({trackId:track.trackId,trackName:track.trackName,artistName:track.artistName,previewUrl:track.previewUrl})));}catch{setMusicTracks([]);}finally{setSearchingMusic(false);}}
   function choose(event: ChangeEvent<HTMLInputElement>, isMusic = false) {
     const chosen = event.target.files?.[0]; event.target.value = "";
     if (!chosen) return;
