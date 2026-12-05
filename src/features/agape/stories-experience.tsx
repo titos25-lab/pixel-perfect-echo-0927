@@ -36,7 +36,7 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
       let query = await supabase.from("stories")
         .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name,music_url")
         .gt("expires_at", new Date().toISOString()).order("created_at", {ascending: false}).limit(100);
-      let rows: Array<{id:string;user_id:string;storage_path:string;media_type:string;caption:string;created_at:string;expires_at:string;music_path:string|null;music_name:string|null;music_url?:string|null}> = (query.data ?? []) as typeof rows;
+      let rows = (query.data ?? []) as Array<{id:string;user_id:string;storage_path:string;media_type:string;caption:string;created_at:string;expires_at:string;music_path:string|null;music_name:string|null;music_url?:string|null}>;
       if (query.error && /music_url|column.*does not exist|schema cache/i.test(query.error.message)) {
         const legacy = await supabase.from("stories")
           .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name")
