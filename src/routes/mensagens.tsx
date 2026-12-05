@@ -110,7 +110,7 @@ function Messages(){
     mediaType=attachment.type.startsWith("audio/")?"audio":"image";
     const ext=attachment.name.split(".").pop()?.toLowerCase()||(mediaType==="audio"?"webm":"jpg");
     mediaPath=user.id+"/"+crypto.randomUUID()+"."+ext;
-    const {error:uploadError}=await supabase.storage.from("agape-chat-media").upload(mediaPath,attachment,{contentType:attachment.type,upsert:false});
+    const {error:uploadError}=await supabase.storage.from("agape-chat-media").upload(mediaPath,attachment,{contentType:attachment.type.split(";")[0],upsert:false});
     if(uploadError)throw new Error("Não foi possível enviar o anexo. Confirma a migração de multimédia no Supabase.");
     uploaded=true;
     const {error:insertError}=await (supabase.from("messages" as any) as any).insert({request_id:active.id,sender_id:user.id,body:text,media_path:mediaPath,media_type:mediaType});
