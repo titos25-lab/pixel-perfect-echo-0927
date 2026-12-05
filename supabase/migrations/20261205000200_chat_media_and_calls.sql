@@ -28,28 +28,6 @@ WITH CHECK (
   )
 );
 
-DROP POLICY IF EXISTS agape_messages_update_read_receipt ON public.messages;
-CREATE POLICY agape_messages_update_read_receipt
-ON public.messages FOR UPDATE TO authenticated
-USING (
-  sender_id <> auth.uid()
-  AND EXISTS (
-    SELECT 1 FROM public.connection_requests r
-    WHERE r.id = messages.request_id
-      AND r.status = 'accepted'
-      AND auth.uid() IN (r.sender_id, r.receiver_id)
-  )
-)
-WITH CHECK (
-  sender_id <> auth.uid()
-  AND EXISTS (
-    SELECT 1 FROM public.connection_requests r
-    WHERE r.id = messages.request_id
-      AND r.status = 'accepted'
-      AND auth.uid() IN (r.sender_id, r.receiver_id)
-  )
-);
-
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'agape-chat-media',
