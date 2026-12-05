@@ -1,0 +1,202 @@
+import {useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent} from "react";
+import {Link} from "@tanstack/react-router";
+import {Camera, ChevronLeft, ChevronRight, Music2, Pause, Play, Plus, RefreshCw, Trash2, X} from "lucide-react";
+import {Button} from "@/components/ui/button";
+import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
+import {supabase} from "@/integrations/supabase/client";
+import {useAuth} from "@/features/account/auth-context";
+import {activeStories, storyBucket, storyFileError, storyImageTypes, storyVideoTypes, storyMusicTypes, type Story} from "./stories-data";
+
+function usePreview(file: File | null) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!file) {setUrl(""); return;}
+    const next = URL.createObjectURL(file); setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url;
+}
+
+export function StoriesExperience({compact = false}: {compact?: boolean}) {
+  const {user} = useAuth();
+  const [stories, setStories] = useState<Story[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [deleting, setDeleting] = useState(false);
+  const load = useCallback(async () => {
+    if (!user) return;
+    setError("");
+    try {
+      const {data, error: issue} = await supabase.from("stories")
+        .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name")
+        .gt("expires_at", new Date().toISOString()).order("created_at", {ascending: false}).limit(100);
+      if (issue) throw new Error("Não foi possível carregar os Stories.");
+      const rows = data ?? [];
+      const ids = [...new Set(rows.map(row => row.user_id))];
+      const profiles = ids.length ? await supabase.from("member_profiles").select("user_id,display_name").in("user_id", ids) : null;
+      const names = new Map(profiles?.data?.map(profile => [profile.user_id, profile.display_name]));
+      const resolved = await Promise.all(rows.map(async row => {
+        const [media, music] = await Promise.all([
+          supabase.storage.from(storyBucket).createSignedUrl(row.storage_path, 1800),
+          row.music_path ? supabase.storage.from(storyBucket).createSignedUrl(row.music_path, 1800) : null,
+        ]);
+        return {...row, url: media.data?.signedUrl ?? "", musicUrl: music?.data?.signedUrl ?? null, name: names.get(row.user_id) || "Membro Ágape"};
+      }));
+      setStories(resolved);
+    } catch (issue) {setError(issue instanceof Error ? issue.message : "Não foi possível carregar os Stories.");}
+    finally {setLoading(false);}
+  }, [user?.id]);
+  useEffect(() => {
+    if (!user) return;
+    void load();
+    // Unique channels avoid reusing a subscribed channel during remounts.
+    const channel = supabase.channel("story-strip-" + crypto.randomUUID())
+      .on("postgres_changes", {event: "INSERT", schema: "public", table: "stories"}, () => {void load();}).subscribe();
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const refreshTimer = window.setInterval(() => {void load();}, 15 * 60 * 1000);
+    const onFocus = () => {void load();};
+    window.addEventListener("focus", onFocus);
+    return () => {window.clearInterval(timer); window.clearInterval(refreshTimer); window.removeEventListener("focus", onFocus); void supabase.removeChannel(channel);};
+  }, [user?.id, load]);
+  const visible = activeStories(stories, now);
+  const current = visible.find(story => story.id === selected);
+  async function open(story: Story) {
+    setSelected(story.id);
+    if (!user || story.user_id === user.id) return;
+    const result = await supabase.from("story_views").upsert({story_id: story.id, viewer_id: user.id}, {onConflict: "story_id,viewer_id", ignoreDuplicates: true});
+    if (result.error) console.warn("Não foi possível registar a visualização do Story.");
+  }
+  function navigate(direction: number) {
+    const index = visible.findIndex(story => story.id === selected);
+    const next = visible[index + direction];
+    if (next) void open(next); else setSelected(null);
+  }
+  async function remove() {
+    if (!user || !current || current.user_id !== user.id || deleting || !window.confirm("Eliminar este Story?")) return;
+    setDeleting(true);
+    try {
+      const result = await supabase.from("stories").delete().eq("id", current.id).eq("user_id", user.id).select("id").single();
+      if (result.error) throw new Error("Não foi possível eliminar o Story.");
+      const paths = [current.storage_path, ...(current.music_path ? [current.music_path] : [])];
+      await supabase.storage.from(storyBucket).remove(paths);
+      setStories(old => old.filter(story => story.id !== current.id)); setSelected(null);
+    } catch (issue) {setError(issue instanceof Error ? issue.message : "Não foi possível eliminar o Story.");}
+    finally {setDeleting(false);}
+  }
+  return <section aria-label="Stories de 24 horas" className="mb-5">
+    <div className="mb-3 flex items-center justify-between gap-2">
+      {compact ? <h2 className="text-sm font-semibold">Stories · 24 h</h2> : <h2 className="font-semibold">Stories recentes</h2>}
+      <div className="flex items-center gap-2">{compact && <Link to="/stories" className="text-xs font-semibold text-primary">Ver todos</Link>}
+        <Button variant="ghost" size="icon" aria-label="Actualizar Stories" disabled={loading} onClick={() => void load()}><RefreshCw size={15}/></Button>
+      </div>
+    </div>
+    <div className="story-strip">
+      <Button variant="outline" className="story-tile story-create" onClick={() => setCreating(true)} aria-label="Criar Story">
+        <span className="story-create-icon"><Camera size={30}/></span><span className="story-plus"><Plus size={19}/></span><span>Criar Story</span>
+      </Button>
+      {visible.map(story => <Button key={story.id} variant="ghost" className="story-tile" onClick={() => void open(story)} aria-label={"Ver Story de " + story.name}>
+        {story.url ? (story.media_type === "video" ? <video src={story.url} muted playsInline preload="metadata"/> : <img src={story.url} alt="" loading="lazy"/>) : <Camera size={28}/>}
+        <span className="story-initial">{story.name.slice(0, 1).toUpperCase()}</span>
+        {story.music_path && <Music2 className="story-music-icon" size={16}/>}
+        <span className="story-caption">{story.name}</span>
+      </Button>)}
+    </div>
+    {loading && <p role="status" className="mt-2 text-xs text-muted-foreground">A carregar Stories…</p>}
+    {!compact && !loading && !visible.length && <p className="mt-4 text-sm text-muted-foreground">Ainda não há Stories activos.</p>}
+    {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+    {notice && <p role="status" className="mt-3 text-sm text-positive">{notice}</p>}
+    <StoryComposer open={creating} onClose={() => setCreating(false)} onPublished={() => {setCreating(false); setNotice("Story publicado. Disponível durante 24 horas."); void load();}}/>
+    <Dialog open={Boolean(current)} onOpenChange={open => {if (!open) setSelected(null);}}>
+      <DialogContent className="story-dialog" aria-describedby={undefined}>
+        {current && <>
+          <DialogTitle className="sr-only">Story de {current.name}</DialogTitle>
+          <StoryPlayback key={current.id} story={current} onNext={() => navigate(1)} onPrevious={() => navigate(-1)}>
+            {current.user_id === user?.id && <Button variant="ghost" size="icon" aria-label="Eliminar Story" disabled={deleting} onClick={() => void remove()}><Trash2 size={17}/></Button>}
+          </StoryPlayback>
+        </>}
+      </DialogContent>
+    </Dialog>
+  </section>;
+}
+
+function StoryPlayback({story, onNext, onPrevious, children}: {story: Story; onNext: () => void; onPrevious: () => void; children: React.ReactNode}) {
+  const [paused, setPaused] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const audio = useRef<HTMLAudioElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const next = useRef(onNext); next.current = onNext;
+  useEffect(() => {
+    for (const media of [audio.current, video.current]) {
+      if (!media) continue;
+      if (paused) media.pause(); else void media.play().catch(() => {});
+    }
+    if (paused || story.media_type === "video") return;
+    const timer = window.setInterval(() => setElapsed(value => value + 100), 100);
+    return () => window.clearInterval(timer);
+  }, [paused, story.media_type]);
+  useEffect(() => {if (elapsed >= 15000) next.current();}, [elapsed]);
+  return <div className="story-player" onKeyDown={event => {if (event.key === "ArrowRight") onNext(); if (event.key === "ArrowLeft") onPrevious();}}>
+    <progress value={elapsed} max={15000} className="story-progress" aria-label="Duração do Story"/>
+    <div className="story-player-header"><span className="min-w-0 flex-1"><strong className="block truncate">{story.name}</strong><span className="text-xs">{Math.max(1, Math.ceil((Date.now() - Date.parse(story.created_at)) / 60000))} min · 24 h</span></span>{children}<Button variant="ghost" size="icon" aria-label={paused ? "Retomar Story" : "Pausar Story"} onClick={() => setPaused(value => !value)}>{paused ? <Play size={17}/> : <Pause size={17}/>}</Button></div>
+    <div className="story-player-media">{story.url ? (story.media_type === "video" ? <video ref={video} src={story.url} controls autoPlay playsInline muted={Boolean(story.musicUrl)} onEnded={onNext}/> : <img src={story.url} alt={story.caption || "Story de " + story.name}/>) : <p>Este ficheiro está indisponível.</p>}</div>
+    <div className="story-player-footer">{story.caption && <p className="whitespace-pre-wrap break-words text-sm">{story.caption}</p>}
+      {story.musicUrl && <div className="mt-2"><p className="mb-2 flex items-center gap-2 text-xs"><Music2 size={15}/><span className="truncate">{story.music_name}</span></p><audio ref={audio} src={story.musicUrl} autoPlay loop controls className="h-9 w-full" aria-label="Música do Story"/></div>}
+      <div className="mt-3 flex justify-between"><Button variant="ghost" size="icon" aria-label="Story anterior" onClick={onPrevious}><ChevronLeft/></Button><Button variant="ghost" size="icon" aria-label="Próximo Story" onClick={onNext}><ChevronRight/></Button></div>
+    </div>
+  </div>;
+}
+
+function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: () => void; onPublished: () => void}) {
+  const {user} = useAuth();
+  const [file, setFile] = useState<File | null>(null);
+  const [music, setMusic] = useState<File | null>(null);
+  const [caption, setCaption] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const preview = usePreview(file); const musicPreview = usePreview(music);
+  function choose(event: ChangeEvent<HTMLInputElement>, isMusic = false) {
+    const chosen = event.target.files?.[0]; event.target.value = "";
+    if (!chosen) return;
+    const issue = storyFileError(chosen, isMusic);
+    if (issue) {setError(issue); return;}
+    setError(""); if (isMusic) setMusic(chosen); else setFile(chosen);
+  }
+  async function publish(event: FormEvent) {
+    event.preventDefault(); if (!user || !file || busy) return;
+    setBusy(true); setError("");
+    const uploaded: string[] = []; let inserted = false;
+    try {
+      async function upload(chosen: File) {
+        if (!user) throw new Error("Inicia sessão para publicar.");
+        const path = user.id + "/" + crypto.randomUUID();
+        const result = await supabase.storage.from(storyBucket).upload(path, chosen, {contentType: chosen.type, upsert: false});
+        if (result.error) throw new Error("Não foi possível enviar o ficheiro. Tenta novamente.");
+        uploaded.push(path); return path;
+      }
+      const storagePath = await upload(file); const musicPath = music ? await upload(music) : null;
+      const result = await supabase.from("stories").insert({user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: musicPath, music_name: music ? music.name.slice(0, 160) : null}).select("id").single();
+      if (result.error) throw new Error("Não foi possível publicar o Story. Tenta novamente.");
+      inserted = true; setFile(null); setMusic(null); setCaption(""); onPublished();
+    } catch (issue) {
+      if (!inserted && uploaded.length) await supabase.storage.from(storyBucket).remove(uploaded);
+      setError(issue instanceof Error ? issue.message : "Não foi possível publicar o Story.");
+    } finally {setBusy(false);}
+  }
+  return <Dialog open={open} onOpenChange={value => {if (!value && !busy) onClose();}}><DialogContent className="max-h-[90dvh] w-[calc(100%-24px)] overflow-y-auto rounded-lg">
+    <DialogTitle>Criar Story</DialogTitle><DialogDescription>Disponível durante 24 horas.</DialogDescription>
+    <form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
+      {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(music)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}
+      <Button type="button" variant="outline" asChild><label className="cursor-pointer"><Camera size={18}/>{file ? "Trocar fotografia ou vídeo" : "Fotografia ou vídeo"}<input aria-label="Fotografia ou vídeo do Story" className="sr-only" type="file" accept={[...storyImageTypes, ...storyVideoTypes].join(",")} onChange={event => choose(event)}/></label></Button>
+      <textarea aria-label="Legenda do Story" placeholder="Adiciona uma legenda…" value={caption} onChange={event => setCaption(event.target.value)} maxLength={500} rows={2} className="w-full rounded-md border bg-background p-3 text-sm"/>
+      <Button type="button" variant="outline" asChild><label className="cursor-pointer"><Music2 size={18}/>{music ? "Trocar música" : "Adicionar música"}<input aria-label="Música do Story" type="file" className="sr-only" accept={storyMusicTypes.join(",")} onChange={event => choose(event, true)}/></label></Button>
+      {music && <div className="min-w-0"><div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-sm">{music.name}</span><Button type="button" variant="ghost" size="icon" aria-label="Remover música" onClick={() => setMusic(null)}><X size={16}/></Button></div><audio src={musicPreview} controls className="h-10 w-full"/></div>}
+      <p className="text-xs text-muted-foreground">Foto e música até 15 MB · vídeo até 100 MB</p>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button type="submit" disabled={!file || busy}>{busy ? "A publicar…" : "Partilhar Story"}</Button>
+    </fieldset></form>
+  </DialogContent></Dialog>;
+}

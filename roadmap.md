@@ -1,7 +1,7 @@
 # Melhorias AGP
 
-- [ ] Stories reais de 24 horas no Feed, com visualização e música por ficheiro.
-- [ ] Remover perfis de demonstração sem alterar contas reais.
+- [x] Stories reais de 24 horas no Feed, com visualização e música por ficheiro; publicação e reprodução verificadas.
+- [x] Remover perfis de demonstração sem alterar contas reais.
 
 - [ ] Pedido actual: corrigir entrada e recuperação da palavra-passe e testar os fluxos.
 

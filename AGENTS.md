@@ -34,3 +34,5 @@ use the editor.
 - Capture password-recovery events in the shared auth provider and bind recovery state to the validated user ID; SDK initialization can consume link tokens before the reset page mounts.
 - Store feed upload references as `storage:<path>` in image_url and resolve signed URLs on reads; this keeps photos private while retaining older URL-based posts.
 - Keep member form normalization in member-data and feed validation in feed-data, with behavior tests; this prevents persistence and upload rules from diverging.
+
+- Share Stories loading, creation and playback between the feed and Stories page; private music files inherit Story visibility and database-stamped 24-hour expiry so the two views cannot diverge.

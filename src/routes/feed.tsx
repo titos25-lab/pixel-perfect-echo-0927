@@ -4,6 +4,7 @@ import {Heart,MessageCircle,Send,Newspaper,ImagePlus,X,RefreshCw,Trash2,Compass,
 import {Button} from "@/components/ui/button";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
+import {StoriesExperience} from "@/features/agape/stories-experience";
 import {canPublish,feedPhotoError,feedStoragePath,feedPhotoBucket} from "@/features/agape/feed-data";
 
 export const Route=createFileRoute("/feed")({ssr:false,beforeLoad:async()=>{try{const {data,error}=await supabase.auth.getUser();if(error||!data.user)throw redirect({to:"/auth"});}catch(error){if(error&&typeof error==="object"&&"to" in error)throw error;console.error("[Ágape Feed] Não foi possível validar a sessão:",error);throw redirect({to:"/auth"});}},head:()=>({meta:[{title:"Feed — Ágape"},{name:"description",content:"Fotografias, conversas e publicações da comunidade Ágape."},{property:"og:title",content:"Feed — Ágape"},{property:"og:description",content:"Partilha momentos e acompanha a comunidade Ágape."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),component:Feed});
@@ -125,14 +126,7 @@ function Feed(){
  }
  return <section className="container mx-auto social-feed px-4 pb-24">
   <div className="mb-4 flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide feed-blue">Comunidade Ágape</p><h1 className="mt-1 social-feed-title">Feed</h1></div><div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to="/descobrir"><Compass size={16}/> Pessoas</Link></Button><Button variant="outline" size="icon" aria-label="Actualizar feed" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={17} className={loading?"animate-spin motion-reduce:animate-none":""}/></Button></div></div>
-  <div className="mb-4 rounded-xl border bg-white p-3 shadow-sm">
-   <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold">Stories</h2><Link to="/stories" className="text-xs font-semibold feed-blue">Ver todos</Link></div>
-   <div className="feed-stories">
-    <Link to="/stories" className="feed-story"><span className="feed-story-add"><Plus size={25}/></span><span className="feed-story-avatar">+</span><span className="feed-story-label" style={{color:"#1e3a8a"}}>Adicionar Story</span></Link>
-    <Link to="/stories" className="feed-story"><span className="feed-story-add"><Camera size={25}/></span><span className="feed-story-avatar">A</span><span className="feed-story-label" style={{color:"#1e3a8a"}}>Comunidade Ágape</span></Link>
-    <Link to="/stories" className="feed-story"><span className="feed-story-add"><Heart size={25}/></span><span className="feed-story-avatar">♥</span><span className="feed-story-label" style={{color:"#1e3a8a"}}>Partilha a tua fé</span></Link>
-   </div>
-  </div>
+  <StoriesExperience compact/>
   <form onSubmit={publish} className="feed-composer">
    <label htmlFor="post-body" className="text-sm font-semibold">Nova publicação</label>
    <textarea id="post-body" disabled={busy} className="mt-3 min-h-24 w-full rounded-md border bg-card p-3 text-sm" maxLength={3000} value={body} onChange={e=>setBody(e.target.value)} placeholder="O que gostarias de partilhar?"/>
