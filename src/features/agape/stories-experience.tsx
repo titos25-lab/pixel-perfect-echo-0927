@@ -50,12 +50,23 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
       const ids = [...new Set(rows.map(row => row.user_id))];
       const profiles = ids.length ? await supabase.from("member_profiles").select("user_id,display_name").in("user_id", ids) : null;
       const names = new Map(profiles?.data?.map(profile => [profile.user_id, profile.display_name]));
-      const resolved = await Promise.all(rows.map(async row => {
-        const [media, music] = await Promise.all([
-          supabase.storage.from(storyBucket).createSignedUrl(row.storage_path, 1800),
-          row.music_path ? supabase.storage.from(storyBucket).createSignedUrl(row.music_path, 1800) : null,
-        ]);
-        return {...row, url: media.data?.signedUrl ?? "", musicUrl: (row as typeof row & {music_url?:string|null}).music_url ?? music?.data?.signedUrl ?? null, musicStart:row.music_start??0, musicEnd:row.music_end??15, name: names.get(row.user_id) || "Membro Ágape"};
+      // Generate all private media URLs in one Storage request instead of one request per Story.
+      const mediaPaths = [...new Set(rows.flatMap(row => [row.storage_path, ...(row.music_path ? [row.music_path] : [])]))];
+      const signedByPath = new Map<string, string>();
+      if (mediaPaths.length) {
+        const signed = await supabase.storage.from(storyBucket).createSignedUrls(mediaPaths, 1800);
+        if (signed.error) console.warn("[Ágape Stories] Não foi possível gerar URLs de mídia:", signed.error.message);
+        (signed.data ?? []).forEach((item, index) => {
+          if (item.signedUrl) signedByPath.set(mediaPaths[index], item.signedUrl);
+        });
+      }
+      const resolved = rows.map(row => ({
+        ...row,
+        url: signedByPath.get(row.storage_path) ?? "",
+        musicUrl: (row as typeof row & {music_url?:string|null}).music_url ?? (row.music_path ? signedByPath.get(row.music_path) ?? null : null),
+        musicStart: row.music_start ?? 0,
+        musicEnd: row.music_end ?? 15,
+        name: names.get(row.user_id) || "Membro Ágape",
       }));
       setStories(resolved);
     } catch (issue) {setError(issue instanceof Error ? issue.message : "Não foi possível carregar os Stories.");}
@@ -137,6 +148,7 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
 function StoryPlayback({story, onNext, onPrevious, children}: {story: Story; onNext: () => void; onPrevious: () => void; children: React.ReactNode}) {
   const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(15);
   const audio = useRef<HTMLAudioElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const next = useRef(onNext); next.current = onNext;
@@ -149,11 +161,11 @@ function StoryPlayback({story, onNext, onPrevious, children}: {story: Story; onN
     const timer = window.setInterval(() => setElapsed(value => value + 100), 100);
     return () => window.clearInterval(timer);
   }, [paused, story.media_type]);
-  useEffect(() => {if (elapsed >= 15000) next.current();}, [elapsed]);
+  useEffect(() => {if (story.media_type !== "video" && elapsed >= 15000) next.current();}, [elapsed, story.media_type]);
   return <div className="story-player" onKeyDown={event => {if (event.key === "ArrowRight") onNext(); if (event.key === "ArrowLeft") onPrevious();}}>
-    <progress value={elapsed} max={15000} className="story-progress" aria-label="Duração do Story"/>
+    <progress value={elapsed} max={story.media_type === "video" ? videoDuration * 1000 : 15000} className="story-progress" aria-label="Progresso do Story"/>
     <div className="story-player-header"><span className="min-w-0 flex-1"><strong className="block truncate">{story.name}</strong><span className="text-xs">{Math.max(1, Math.ceil((Date.now() - Date.parse(story.created_at)) / 60000))} min · 24 h</span></span>{children}<Button variant="ghost" size="icon" aria-label={paused ? "Retomar Story" : "Pausar Story"} onClick={() => setPaused(value => !value)}>{paused ? <Play size={17}/> : <Pause size={17}/>}</Button></div>
-    <div className="story-player-media">{story.url ? (story.media_type === "video" ? <video ref={video} src={story.url} controls autoPlay playsInline muted={Boolean(story.musicUrl)} onEnded={onNext}/> : <img src={story.url} alt={story.caption || "Story de " + story.name}/>) : <p>Este ficheiro está indisponível.</p>}</div>
+    <div className="story-player-media">{story.url ? (story.media_type === "video" ? <video ref={video} src={story.url} controls autoPlay playsInline muted={Boolean(story.musicUrl)} onLoadedMetadata={event => setVideoDuration(event.currentTarget.duration || 15)} onTimeUpdate={event => setElapsed(event.currentTarget.currentTime * 1000)} onEnded={onNext}/> : <img src={story.url} alt={story.caption || "Story de " + story.name}/>) : <p>Este ficheiro está indisponível.</p>}</div>
     <div className="story-player-footer">{story.caption && <p className="whitespace-pre-wrap break-words text-sm">{story.caption}</p>}
       {story.musicUrl && <div className="mt-2"><p className="mb-2 flex items-center gap-2 text-xs"><Music2 size={15}/><span className="truncate">{story.music_name}</span></p><audio ref={audio} src={story.musicUrl} autoPlay controls className="h-9 w-full" aria-label="Música do Story" onLoadedMetadata={e=>{e.currentTarget.currentTime=(story as Story & {musicStart?:number}).musicStart??0;}} onTimeUpdate={e=>{const end=(story as Story & {musicEnd?:number}).musicEnd??15;if(e.currentTarget.currentTime>=end)e.currentTarget.currentTime=(story as Story & {musicStart?:number}).musicStart??0;}}/></div>}
       <div className="mt-3 flex justify-between"><Button variant="ghost" size="icon" aria-label="Story anterior" onClick={onPrevious}><ChevronLeft/></Button><Button variant="ghost" size="icon" aria-label="Próximo Story" onClick={onNext}><ChevronRight/></Button></div>
@@ -216,7 +228,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
       <div className="flex gap-2"><input value={musicQuery} onChange={e=>setMusicQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void searchTracks(musicQuery);}}} placeholder="Pesquisar música ou artista" className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/><Button type="button" variant="outline" disabled={searchingMusic||!musicQuery.trim()} onClick={()=>void searchTracks(musicQuery)}>Pesquisar</Button></div>
       <div className="flex flex-wrap gap-1.5">{["Gospel worship","Louvor","Adoração","Afrobeat","Amapiano","Românticas","Trending"].map(term=><button type="button" key={term} onClick={()=>{setMusicQuery(term);void searchTracks(term);}} className="rounded-full border px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-muted">{term}</button>)}</div>
       {searchingMusic&&<p className="text-xs text-muted-foreground">A procurar músicas…</p>}
-      {musicTracks.length>0&&<div className="max-h-44 overflow-y-auto divide-y">{musicTracks.map(track=><div key={track.trackId} className="flex items-center gap-2 py-2"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{track.trackName}</p><p className="truncate text-xs text-muted-foreground">{track.artistName}</p></div><audio controls preload="none" src={track.previewUrl} className="h-8 max-w-[125px]"/><Button type="button" size="sm" variant={selectedTrack?.trackId===track.trackId?"default":"outline"} onClick={()=>{setSelectedTrack(track);setMusic(null);setMusicStart(0);setMusicEnd(15);setMusicPlaying(false);}}>Usar</Button></div>)}</div>}
+      {musicTracks.length>0&&<div className="max-h-44 overflow-y-auto divide-y">{musicTracks.map(track=><div key={track.trackId} className="flex items-center gap-2 py-2"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{track.trackName}</p><p className="truncate text-xs text-muted-foreground">{track.artistName}</p></div><audio controls preload="none" src={track.previewUrl} className="h-8 max-w-[125px]" onPlay={event=>document.querySelectorAll("audio").forEach(audio=>{if(audio!==event.currentTarget)audio.pause();})}/><Button type="button" size="sm" variant={selectedTrack?.trackId===track.trackId?"default":"outline"} onClick={()=>{setSelectedTrack(track);setMusic(null);setMusicStart(0);setMusicEnd(15);setMusicPlaying(false);}}>Usar</Button></div>)}</div>}
       {!searchingMusic&&musicTracks.length===0&&<p className="text-xs text-muted-foreground">Pesquisa para encontrar sugestões de músicas e pré-escutar antes de escolher.</p>}
       {selectedTrack&&<div className="grid gap-2 rounded-lg bg-muted/60 p-3"><p className="text-xs font-semibold">Escolhe o trecho da música</p><audio ref={musicTrimRef} src={selectedTrack.previewUrl} onLoadedMetadata={e=>setMusicDuration(Math.min(30,e.currentTarget.duration||30))} onTimeUpdate={e=>{if(e.currentTarget.currentTime>=musicEnd){e.currentTarget.currentTime=musicStart;e.currentTarget.pause();setMusicPlaying(false);}}} className="hidden"/><div className="flex items-center justify-between text-xs"><span>Início: {musicStart.toFixed(1)} s</span><span>Fim: {musicEnd.toFixed(1)} s</span></div><label className="grid gap-1 text-xs">Ponto de início<input aria-label="Início do trecho" type="range" min="0" max={Math.max(0,musicDuration-3)} step=".5" value={musicStart} onChange={e=>{const v=Number(e.target.value);setMusicStart(v);if(musicEnd<v+3)setMusicEnd(Math.min(musicDuration,v+15));if(musicTrimRef.current)musicTrimRef.current.currentTime=v;}}/></label><label className="grid gap-1 text-xs">Ponto final<input aria-label="Fim do trecho" type="range" min={musicStart+3} max={musicDuration} step=".5" value={Math.min(musicEnd,musicDuration)} onChange={e=>setMusicEnd(Number(e.target.value))}/></label><div className="flex gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>{const a=musicTrimRef.current;if(!a)return;if(musicPlaying){a.pause();setMusicPlaying(false);}else{a.currentTime=musicStart;void a.play().then(()=>setMusicPlaying(true)).catch(()=>setError("Não foi possível reproduzir a pré-escuta."));}}}>{musicPlaying?"Parar pré-escuta":"Ouvir trecho"}</Button><Button type="button" size="sm" variant="ghost" onClick={()=>{setSelectedTrack(null);setMusicPlaying(false);}}>Remover música</Button></div><p className="text-[11px] text-muted-foreground">Pré-visualização limitada ao trecho seleccionado. A música é reproduzida no Story durante esse intervalo.</p></div>}
       <div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">Ou envia um ficheiro de áudio teu</span><Button type="button" variant="ghost" size="sm" asChild><label className="cursor-pointer">Escolher ficheiro<input aria-label="Ficheiro de música próprio" type="file" className="sr-only" accept={storyMusicTypes.join(",")} onChange={event=>choose(event,true)}/></label></Button></div>
