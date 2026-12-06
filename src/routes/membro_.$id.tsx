@@ -23,13 +23,16 @@ function MemberPage(){
   setGalleryLoading(true);
   const {data,error}=await supabase.from("posts").select("id,image_url,created_at").eq("author_id",id).not("image_url","is",null).order("created_at",{ascending:false});
   if(error){setGallery([]);setGalleryLoading(false);return;}
-  const items=await Promise.all((data??[]).map(async post=>{
-   const storagePath=feedStoragePath(post.image_url);
-   if(!storagePath)return {...post,photoUrl:post.image_url};
-   const {data:signed,error:signedError}=await supabase.storage.from(feedPhotoBucket).createSignedUrl(storagePath,3600);
-   return signedError?null:{...post,photoUrl:signed.signedUrl};
-  }));
-  setGallery(items.filter((item):item is GalleryPost=>Boolean(item)));
+  const rows=data??[];
+  const paths=rows.map(post=>feedStoragePath(post.image_url)).filter((path):path is string=>Boolean(path));
+  const signedByPath:Record<string,string>={};
+  if(paths.length){
+   const {data:signed,error:signedError}=await supabase.storage.from(feedPhotoBucket).createSignedUrls(paths,3600);
+   if(signedError)console.warn("[Ágape Perfil] Não foi possível gerar URLs da galeria:",signedError.message);
+   (signed??[]).forEach((item,index)=>{if(item.signedUrl)signedByPath[paths[index]]=item.signedUrl;});
+  }
+  const items=rows.map(post=>{const path=feedStoragePath(post.image_url);return {...post,photoUrl:path?(signedByPath[path]??""):post.image_url??""};}).filter(post=>Boolean(post.photoUrl));
+  setGallery(items);
   setGalleryLoading(false);
  }
 

@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "Ágape — Comunidade Cristã",
+  "short_name": "Ágape",
+  "description": "Conhecer. Conectar. Construir.",
+  "lang": "pt-MZ",
+  "start_url": "/feed",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/agape.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "social",
+    "lifestyle"
+  ]
+}

@@ -24,21 +24,26 @@ function Feed(){
  const [body,setBody]=useState("");const [photo,setPhoto]=useState<File|null>(null);const [editingPhoto,setEditingPhoto]=useState<File|null>(null);const [preview,setPreview]=useState("");
  const [comments,setComments]=useState<Record<string,Comment[]>>({});const [drafts,setDrafts]=useState<Record<string,string>>({});
  const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);const [reactions,setReactions]=useState<Record<string,Record<string,number>>>({});const [myReactions,setMyReactions]=useState<Record<string,string>>({});
- const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [actionBusy,setActionBusy]=useState("");
+ const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [loadingMore,setLoadingMore]=useState(false);const [hasMore,setHasMore]=useState(true);const [actionBusy,setActionBusy]=useState("");
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [showEmojis,setShowEmojis]=useState(false);
- async function load(){
+ async function load(append=false){
   const [postResult,coupleResult]=await Promise.all([
-   supabase.from("posts").select("id,author_id,body,image_url,created_at").order("created_at",{ascending:false}).limit(50),
+   supabase.from("posts").select("id,author_id,body,image_url,created_at").order("created_at",{ascending:false}).range(offset,offset+49),
    supabase.from("couple_posts").select("id,couple_label,body,created_at").order("created_at",{ascending:false}).limit(20)
   ]);
   if(postResult.error)throw new Error("Não foi possível carregar as publicações. Actualiza o feed.");
   if(coupleResult.error)console.warn("[Ágape Feed] Não foi possível carregar as jornadas:",coupleResult.error.message);
-  const list:Post[]=await Promise.all((postResult.data??[]).map(async p=>{
-   const path=feedStoragePath(p.image_url);if(!path)return {...p,photoUrl:p.image_url};
-   const {data,error}=await supabase.storage.from(feedPhotoBucket).createSignedUrl(path,3600);
-   if(error){console.warn("[Ágape Feed] Fotografia indisponível:",error.message);return {...p,photoUrl:null};}
-   return {...p,photoUrl:data.signedUrl};
-  }));
+  const rawPosts=postResult.data??[];
+  setHasMore(rawPosts.length===50);
+  const storagePosts=rawPosts.map(p=>({post:p,path:feedStoragePath(p.image_url)}));
+  const storagePaths=storagePosts.flatMap(item=>item.path?[item.path]:[]);
+  const signedByPath:Record<string,string>={};
+  if(storagePaths.length){
+   const {data:signed,error:signedError}=await supabase.storage.from(feedPhotoBucket).createSignedUrls(storagePaths,3600);
+   if(signedError)console.warn("[Ágape Feed] Não foi possível gerar URLs das fotografias:",signedError.message);
+   (signed??[]).forEach((item,index)=>{if(item.signedUrl)signedByPath[storagePaths[index]]=item.signedUrl;});
+  }
+  const list:Post[]=storagePosts.map(({post,path})=>({...post,photoUrl:path?(signedByPath[path]??null):post.image_url}));
   const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const reactionCount:Record<string,Record<string,number>>={};const ownReactions:Record<string,string>={};const people:Record<string,Member>={};
   if(list.length){
    const ids=list.map(p=>p.id);
@@ -58,28 +63,29 @@ function Feed(){
    if(memberResult.error)console.warn("[Ágape Feed] Perfis dos autores indisponíveis:",memberResult.error.message);
    (memberResult.data??[]).forEach(p=>{people[p.user_id]=p;});
   }
-  setPosts(list);setCouplePosts(coupleResult.data??[]);setComments(grouped);setLikes(count);setLiked(own);setReactions(reactionCount);setMyReactions(ownReactions);setMembers(people);
+  setPosts(current=>append?[...current,...list]:list);setCouplePosts(coupleResult.data??[]);
+  setComments(current=>append?{...current,...grouped}:grouped);
+  setLikes(current=>append?{...current,...count}:count);setLiked(current=>append?[...new Set([...current,...own])]:own);
+  setReactions(current=>append?{...current,...reactionCount}:reactionCount);setMyReactions(current=>append?{...current,...ownReactions}:ownReactions);setMembers(current=>append?{...current,...people}:people);
  }
- async function refresh(){setLoading(true);setError("");try{await load();}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar o feed.");}finally{setLoading(false);}}
+ async function refresh(showLoading=true){if(showLoading)setLoading(true);setError("");try{await load(false);}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar o feed.");}finally{if(showLoading)setLoading(false);}}
+ async function loadMore(){if(loadingMore||loading||!hasMore)return;setLoadingMore(true);try{await load(true);}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar mais publicações.");}finally{setLoadingMore(false);}}
  useEffect(()=>{if(user)void refresh();},[user?.id]);
  useEffect(()=>{if(!user?.id)return;
   // Register every Realtime callback before subscribe(); otherwise early events can be missed.
+  let refreshTimer:ReturnType<typeof setTimeout>|undefined;
+  const scheduleBackgroundRefresh=()=>{if(refreshTimer)clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{void refresh(false);},350);};
   const channel=supabase.channel("agape-feed-"+user.id)
-   .on("postgres_changes",{event:"*",schema:"public",table:"posts"},()=>{void refresh();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"couple_posts"},()=>{void refresh();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},()=>{void refresh();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"post_likes"},()=>{void refresh();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},()=>{void refresh();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"member_profiles"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"posts"},scheduleBackgroundRefresh)
+   .on("postgres_changes",{event:"*",schema:"public",table:"couple_posts"},scheduleBackgroundRefresh)
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},scheduleBackgroundRefresh)
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_likes"},scheduleBackgroundRefresh)
+   .on("postgres_changes",{event:"*",schema:"public",table:"post_reactions"},scheduleBackgroundRefresh)
+   .on("postgres_changes",{event:"*",schema:"public",table:"member_profiles"},scheduleBackgroundRefresh)
    .subscribe((status)=>{
-    if(status==="SUBSCRIBED"){
-     // Reconcile once the server confirms the channel, closing the fetch/subscribe race.
-     void refresh();
-    }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
-     console.warn("[Ágape Feed] Realtime indisponível:",status);
-    }
+    if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")console.warn("[Ágape Feed] Realtime indisponível:",status);
    });
-  return ()=>{void supabase.removeChannel(channel);};
+  return ()=>{if(refreshTimer)clearTimeout(refreshTimer);void supabase.removeChannel(channel);};
  },[user?.id]);
  useEffect(()=>{if(!photo){setPreview("");return;}const url=URL.createObjectURL(photo);setPreview(url);return()=>URL.revokeObjectURL(url);},[photo]);
  function choosePhoto(e:ChangeEvent<HTMLInputElement>){const file=e.target.files?.[0];e.target.value="";if(!file)return;const issue=feedPhotoError(file);if(issue){setError(issue);return;}setError("");setNotice("");setEditingPhoto(file);}
@@ -102,20 +108,47 @@ function Feed(){
   finally{setBusy(false);}
  }
  async function toggleLike(id:string){
-  if(!user||actionBusy)return;setActionBusy(id);setError("");
-  try{const result=liked.includes(id)?await supabase.from("post_likes").delete().eq("post_id",id).eq("user_id",user.id):await supabase.from("post_likes").insert({post_id:id,user_id:user.id});if(result.error)throw new Error("Não foi possível actualizar o gosto.");await load();}catch(err){setError(err instanceof Error?err.message:"Tenta novamente.");}finally{setActionBusy("");}
+  if(!user||actionBusy)return;
+  const wasLiked=liked.includes(id);
+  setLiked(current=>wasLiked?current.filter(postId=>postId!==id):[...current,id]);
+  setLikes(current=>({...current,[id]:Math.max(0,(current[id]??0)+(wasLiked?-1:1))}));
+  setError("");
+  try{
+   const result=wasLiked?await supabase.from("post_likes").delete().eq("post_id",id).eq("user_id",user.id):await supabase.from("post_likes").insert({post_id:id,user_id:user.id});
+   if(result.error)throw new Error("Não foi possível actualizar o gosto.");
+  }catch(err){
+   setLiked(current=>wasLiked?[...current,id]:current.filter(postId=>postId!==id));
+   setLikes(current=>({...current,[id]:Math.max(0,(current[id]??0)+(wasLiked?1:-1))}));
+   setError(err instanceof Error?err.message:"Tenta novamente.");
+  }
  }
  async function toggleReaction(postId:string,reaction:string){
-  if(!user||actionBusy)return;setActionBusy(postId);setError("");
+  if(!user||actionBusy)return;
+  const previous=myReactions[postId];
+  const next=previous===reaction?undefined:reaction;
+  setMyReactions(current=>{const copy={...current};if(next)copy[postId]=next;else delete copy[postId];return copy;});
+  setReactions(current=>{
+   const counts={...(current[postId]??{})};
+   if(previous)counts[previous]=Math.max(0,(counts[previous]??0)-1);
+   if(next)counts[next]=(counts[next]??0)+1;
+   return {...current,[postId]:counts};
+  });
+  setError("");
   try{
-   const current=myReactions[postId];
-   const result=current===reaction
-    ?await supabase.from("post_reactions").delete().eq("post_id",postId).eq("user_id",user.id)
-    :await supabase.from("post_reactions").upsert({post_id:postId,user_id:user.id,reaction},{onConflict:"post_id,user_id"});
+   const result=next
+    ?await supabase.from("post_reactions").upsert({post_id:postId,user_id:user.id,reaction:next},{onConflict:"post_id,user_id"})
+    :await supabase.from("post_reactions").delete().eq("post_id",postId).eq("user_id",user.id);
    if(result.error)throw new Error("Não foi possível guardar a reacção.");
-   await load();
-  }catch(err){setError(err instanceof Error?err.message:"Tenta novamente.");}
-  finally{setActionBusy("");}
+  }catch(err){
+   setMyReactions(current=>{const copy={...current};if(previous)copy[postId]=previous;else delete copy[postId];return copy;});
+   setReactions(current=>{
+    const counts={...(current[postId]??{})};
+    if(next)counts[next]=Math.max(0,(counts[next]??0)-1);
+    if(previous)counts[previous]=(counts[previous]??0)+1;
+    return {...current,[postId]:counts};
+   });
+   setError(err instanceof Error?err.message:"Tenta novamente.");
+  }
  }
  async function comment(postId:string){
   const draft=drafts[postId]?.trim();if(!user||!draft||actionBusy)return;setActionBusy(postId);setError("");
@@ -128,7 +161,7 @@ function Feed(){
  return <section className="container mx-auto social-feed px-4 pb-24">
   <div className="mb-4 flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide feed-blue">Comunidade Ágape</p><h1 className="mt-1 social-feed-title">Feed</h1></div><div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to="/descobrir"><Compass size={16}/> Pessoas</Link></Button><Button variant="outline" size="icon" aria-label="Actualizar feed" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={17} className={loading?"animate-spin motion-reduce:animate-none":""}/></Button></div></div>
   <StoriesExperience compact/>
-  {editingPhoto&&<ImageEditor file={editingPhoto} onCancel={()=>setEditingPhoto(null)} onSave={edited=>{setPhoto(edited);setEditingPhoto(null);}}/>}<form onSubmit={publish} className="feed-composer">
+  {editingPhoto&&<ImageEditor file={editingPhoto} onCancel={()=>setEditingPhoto(null)} onSave={edited=>{setPhoto(edited);setEditingPhoto(null);}}/>}<form id="composer" onSubmit={publish} className="feed-composer scroll-mt-24">
    <label htmlFor="post-body" className="text-sm font-semibold">Nova publicação</label>
    <textarea id="post-body" disabled={busy} className="mt-3 min-h-24 w-full rounded-md border bg-card p-3 text-sm" maxLength={3000} value={body} onChange={e=>setBody(e.target.value)} placeholder="O que gostarias de partilhar? Adiciona uma frase, versículo ou reflexão…"/><div className="mt-2 flex flex-wrap items-center gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>setShowEmojis(v=>!v)}>😊 Emojis</Button>{showEmojis&&["❤️","🙏","😊","😂","😍","🥰","👏","🙌","✨","😇","💍","💬","🕊️","📖"].map(emoji=><button type="button" key={emoji} className="rounded-lg p-1 text-xl hover:bg-muted" onClick={()=>setBody(v=>v+emoji)}>{emoji}</button>)}</div>
    {preview&&<div className="relative mt-3 overflow-hidden rounded-lg bg-muted"><img src={preview} alt="Pré-visualização da publicação" className="max-h-[420px] w-full object-contain"/><Button type="button" aria-label="Remover fotografia" disabled={busy} onClick={()=>setPhoto(null)} variant="secondary" size="icon" className="absolute right-2 top-2"><X size={17}/></Button></div>}
@@ -141,7 +174,7 @@ function Feed(){
    {couplePosts.map(p=><article key={p.id} className="border-l-2 border-positive bg-positive-soft p-5"><p className="text-xs font-semibold uppercase text-positive">Nossa Jornada</p><h2 className="mt-1 font-semibold">{p.couple_label}</h2><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7">{p.body}</p><p className="mt-3 text-xs text-muted-foreground">{new Date(p.created_at).toLocaleString("pt-MZ")}</p></article>)}
    {posts.map(p=>{const member=members[p.author_id];return <article key={p.id} className="feed-post">
     <div className="flex items-center gap-3 p-4"><Link to="/membro/$id" params={{id:p.author_id}} aria-label="Ver perfil do autor" className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-positive-soft font-semibold text-positive">{member?.photo_path?<img src={supabase.storage.from("agape-member-photos").getPublicUrl(member.photo_path).data.publicUrl} alt="" className="size-10 object-cover"/>:(member?.display_name??"M").slice(0,1).toUpperCase()}</Link><div className="min-w-0"><p className="break-words text-sm font-semibold">{member?.display_name??"Membro Ágape"}</p><p className="feed-post-meta">{member?.denomination??"Comunidade cristã"} · {new Date(p.created_at).toLocaleString("pt-MZ")}</p></div>{p.author_id===user?.id&&<Button className="ml-auto shrink-0" variant="ghost" size="icon" aria-label="Remover publicação" disabled={Boolean(actionBusy)} onClick={()=>void removePost(p)}><Trash2 size={16}/></Button>}</div>
-    {p.photoUrl&&<img src={p.photoUrl} alt="Fotografia da publicação" loading="lazy" className="max-h-[620px] w-full bg-muted object-contain"/>}
+    {p.photoUrl&&<img src={p.photoUrl} alt="Fotografia da publicação" loading="lazy" className="aspect-auto max-h-[720px] w-full bg-muted object-contain" decoding="async"/>}
     {p.body&&<p className="whitespace-pre-wrap break-words px-4 pt-4 text-sm leading-7">{p.body}</p>}
     <div className="px-4 pb-4 pt-4"><div className="border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-medium text-muted-foreground">Reage a esta publicação</span><span className="text-xs text-muted-foreground">{Object.values(reactions[p.id]??{}).reduce((a,b)=>a+b,0)} reacções · {comments[p.id]?.length??0} comentários</span></div><div className="mt-2 flex flex-wrap items-center gap-1">{reactionOptions.map(option=><button key={option.key} type="button" title={option.label} aria-label={option.label+", "+(reactions[p.id]?.[option.key]??0)} aria-pressed={myReactions[p.id]===option.key} disabled={Boolean(actionBusy)} onClick={()=>void toggleReaction(p.id,option.key)} className={"inline-flex items-center gap-1 rounded-full px-2.5 py-2 text-sm transition hover:bg-muted disabled:opacity-50 "+(myReactions[p.id]===option.key?"bg-positive-soft ring-1 ring-positive":"bg-muted/40")}><span className="text-lg">{option.emoji}</span><span className="text-xs tabular-nums">{reactions[p.id]?.[option.key]??0}</span></button>)}<Button variant="ghost" size="sm" aria-pressed={liked.includes(p.id)} disabled={Boolean(actionBusy)} onClick={()=>void toggleLike(p.id)} className={liked.includes(p.id)?"ml-auto text-positive":"ml-auto text-muted-foreground"}><Heart size={16} fill={liked.includes(p.id)?"currentColor":"none"}/>{likes[p.id]??0}</Button></div><div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><MessageCircle size={16}/>{comments[p.id]?.length??0} comentários</div></div>
      <div className="mt-3 space-y-2">{(comments[p.id]??[]).map(c=><p key={c.id} className="break-words rounded-md bg-muted/50 px-3 py-2 text-sm"><strong>{members[c.author_id]?.display_name??"Membro"}:</strong> {c.body}</p>)}</div>
@@ -150,6 +183,8 @@ function Feed(){
    </article>;})}
    {loading&&<p role="status" className="py-8 text-center text-muted-foreground">A carregar publicações…</p>}
    {!loading&&!error&&posts.length===0&&<div className="py-10 text-center"><Newspaper className="mx-auto text-muted-foreground" size={30}/><p className="mt-3 font-medium">Ainda não há publicações.</p></div>}
+   {!loading&&posts.length>0&&hasMore&&<div className="flex justify-center py-4"><Button variant="outline" onClick={()=>void loadMore()} disabled={loadingMore}>{loadingMore?"A carregar…":"Carregar mais publicações"}</Button></div>}
+   {!loading&&posts.length>0&&!hasMore&&<p className="py-4 text-center text-xs text-muted-foreground">Chegaste ao fim das publicações.</p>}
   </div>
  </section>;
 }
