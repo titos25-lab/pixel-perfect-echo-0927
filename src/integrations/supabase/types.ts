@@ -836,8 +836,11 @@ export type Database = {
           expires_at: string
           id: string
           media_type: string
+          music_end: number
           music_name: string | null
           music_path: string | null
+          music_start: number
+          music_url: string | null
           storage_path: string
           user_id: string
         }
@@ -848,8 +851,11 @@ export type Database = {
           expires_at?: string
           id?: string
           media_type: string
+          music_end?: number
           music_name?: string | null
           music_path?: string | null
+          music_start?: number
+          music_url?: string | null
           storage_path: string
           user_id: string
         }
@@ -859,8 +865,11 @@ export type Database = {
           expires_at?: string
           id?: string
           media_type?: string
+          music_end?: number
           music_name?: string | null
           music_path?: string | null
+          music_start?: number
+          music_url?: string | null
           storage_path?: string
           user_id?: string
         }

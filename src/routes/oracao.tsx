@@ -5,7 +5,7 @@ import {Button} from "@/components/ui/button";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
 
-export const Route=createFileRoute("/oracao")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Pedidos de oração — Ágape"},{name:"description",content:"Uma comunidade que ora e apoia os seus membros."}]}),component:PrayerWall});
+export const Route=createFileRoute("/oracao")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Pedidos de oração — Ágape"},{name:"description",content:"Uma comunidade que ora e apoia os seus membros."},{property:"og:title",content:"Pedidos de oração — Ágape"},{property:"og:description",content:"Partilha pedidos de oração e apoia os membros da comunidade Ágape."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),component:PrayerWall});
 type Prayer={id:string;user_id:string;body:string;is_answered:boolean;created_at:string};
 type Member={user_id:string;display_name:string;photo_path:string|null};
 function PrayerWall(){

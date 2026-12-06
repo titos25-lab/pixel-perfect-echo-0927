@@ -4,7 +4,7 @@ import {Clock3,CheckCircle2,XCircle,Heart,CalendarCheck} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
-export const Route=createFileRoute("/conexoes")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Conexões — AGAPE"}]}),component:Connections});
+export const Route=createFileRoute("/conexoes")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Conexões — AGAPE"},{name:"description",content:"Acompanha os teus pedidos de conexão e interesses mútuos no Ágape."},{property:"og:title",content:"Conexões — AGAPE"},{property:"og:description",content:"Acompanha os teus pedidos de conexão e interesses mútuos no Ágape."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),component:Connections});
 type Req={id:string;sender_id:string;receiver_id:string;status:string;created_at:string;accepted_at:string|null;sender_checkin:string|null;receiver_checkin:string|null};
 type Person={user_id:string;display_name:string;location:string;denomination:string};
 function Connections(){const {user}=useAuth();const [rows,setRows]=useState<Req[]>([]);const [people,setPeople]=useState<Record<string,Person>>({});const [notice,setNotice]=useState("");

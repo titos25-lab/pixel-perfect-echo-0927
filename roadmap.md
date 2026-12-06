@@ -1,5 +1,7 @@
 # Melhorias AGP
 
+- [ ] Finalizar conversas: envio de fotografias, áudio e vídeos, pré-visualização e gravação segura no telemóvel; corrigir erros existentes.
+
 - [x] Stories reais de 24 horas no Feed, com visualização e música por ficheiro; publicação e reprodução verificadas.
 - [x] Remover perfis de demonstração sem alterar contas reais.
 

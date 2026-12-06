@@ -5,7 +5,7 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
-export const Route=createFileRoute("/jornada")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Nossa Jornada — AGAPE"}]}),component:Journey});
+export const Route=createFileRoute("/jornada")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Nossa Jornada — AGAPE"},{name:"description",content:"Acompanha a tua jornada de relacionamento com propósito no Ágape."},{property:"og:title",content:"Nossa Jornada — AGAPE"},{property:"og:description",content:"Acompanha a tua jornada de relacionamento com propósito no Ágape."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),component:Journey});
 type JourneyRow={id:string;initiated_by:string;partner_id:string;status:string;started_at:string|null};
 type Person={user_id:string;display_name:string;location:string};
 type CouplePost={id:string;journey_id:string;author_id:string;couple_label:string;body:string;created_at:string};

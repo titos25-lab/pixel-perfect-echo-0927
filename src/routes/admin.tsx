@@ -15,7 +15,7 @@ export const Route=createFileRoute("/admin")({
     const {data:ok,error}=await supabase.rpc("has_role",{_role:"admin",_user_id:data.user.id});
     if(error||!ok)throw redirect({to:"/feed"});
   },
-  head:()=>({meta:[{title:"Administração — ÁGAPE"},{name:"robots",content:"noindex"}]}),
+  head:()=>({meta:[{title:"Administração — ÁGAPE"},{name:"robots",content:"noindex"},{name:"description",content:"Gere os membros e a segurança da comunidade Ágape."},{property:"og:title",content:"Administração — ÁGAPE"},{property:"og:description",content:"Gere os membros e a segurança da comunidade Ágape."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),
   component:Admin
 });
 

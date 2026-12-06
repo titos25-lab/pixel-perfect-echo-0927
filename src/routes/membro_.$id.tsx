@@ -6,7 +6,7 @@ import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
 import {feedPhotoBucket,feedStoragePath} from "@/features/agape/feed-data";
 
-export const Route=createFileRoute("/membro_/$id")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Perfil — AGAPE"}]}),component:MemberPage});
+export const Route=createFileRoute("/membro_/$id")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Perfil — AGAPE"},{name:"description",content:"Conhece o perfil e os interesses de um membro da comunidade Ágape."},{property:"og:title",content:"Perfil — AGAPE"},{property:"og:description",content:"Conhece o perfil e os interesses de um membro da comunidade Ágape."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),component:MemberPage});
 type Member={user_id:string;display_name:string;age:number|null;height_cm:number|null;has_children:boolean;children_count:number|null;country:string;province:string;neighborhood:string;occupation:string;denomination:string;church_name:string;ministry_area:string;location:string;bio:string;relationship_goal:string;photo_path:string|null;is_verified:boolean};
 type GalleryPost={id:string;image_url:string;created_at:string;photoUrl:string};
 

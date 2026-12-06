@@ -76,3 +76,11 @@ a[href*="lovable.dev"].lovable-badge {
 .story-player-media img,.story-player-media video { width:100%; max-height:60dvh; min-height:0; object-fit:contain; }
 .story-player-footer { padding:12px 14px; overflow:auto; flex-shrink:0; max-height:30dvh; }
 @media(max-width:480px) { .story-tile { flex-basis:108px; width:108px; height:172px; } .story-create-icon { height:114px; } }
+
+@theme inline { --color-story-surface:var(--story-surface); }
+.chat-layout { height: min(780px, calc(100dvh - 180px)); min-height: 480px; }
+.chat-conversation { overflow:hidden; }
+.chat-composer { flex-shrink:0; }
+.chat-composer audio { width: min(300px, 100%); }
+.chat-conversation audio { width:280px; min-width:0; max-width:100%; }
+@media(max-width:767px) { .chat-layout { height:calc(100dvh - 270px); min-height:350px; } .chat-textarea { order:-1; flex-basis:100%; } .chat-input > button:last-child { margin-left:auto; } .chat-conversation header { gap:6px; } .chat-conversation header p:last-child { font-size:10px; } }

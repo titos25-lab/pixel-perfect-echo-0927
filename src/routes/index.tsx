@@ -20,6 +20,12 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Ágape — Relacionamentos cristãos com propósito" },
+      { property: "og:title", content: "Ágape — Relacionamentos cristãos com propósito" },
+      { property: "og:description", content: "Conhece cristãos solteiros e constrói conexões com fé, respeito e propósito." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:image", content: "https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=1000&q=85" },
+      { name: "twitter:image", content: "https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=1000&q=85" },
       {
         name: "description",
         content: "Conhece cristãos solteiros e constrói conexões com fé, respeito e propósito.",
