@@ -35,7 +35,8 @@ function Messages(){
  const [recordingSeconds,setRecordingSeconds]=useState(0);
  const [previewUrl,setPreviewUrl]=useState("");
  const [viewingPhoto,setViewingPhoto]=useState<string|null>(null);
- const cancelledRecording=useRef(false);\n const recordingPress=useRef(false);
+ const cancelledRecording=useRef(false);
+ const recordingPress=useRef(false);
  const conversationRef=useRef(selected);
  conversationRef.current=selected;
  const [recording,setRecording]=useState(false);
