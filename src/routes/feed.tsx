@@ -28,7 +28,7 @@ function Feed(){
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [showEmojis,setShowEmojis]=useState(false);
  async function load(append=false){
   const [postResult,coupleResult]=await Promise.all([
-   supabase.from("posts").select("id,author_id,body,image_url,created_at").order("created_at",{ascending:false}).limit(50),
+   supabase.from("posts").select("id,author_id,body,image_url,created_at").order("created_at",{ascending:false}).range(offset,offset+49),
    supabase.from("couple_posts").select("id,couple_label,body,created_at").order("created_at",{ascending:false}).limit(20)
   ]);
   if(postResult.error)throw new Error("Não foi possível carregar as publicações. Actualiza o feed.");
