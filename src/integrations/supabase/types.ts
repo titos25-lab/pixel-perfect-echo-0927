@@ -359,8 +359,6 @@ export type Database = {
           id: string
           media_path: string | null
           media_type: string | null
-          view_once: boolean
-          viewed_at: string | null
           read_at: string | null
           request_id: string
           sender_id: string
@@ -372,8 +370,6 @@ export type Database = {
           id?: string
           media_path?: string | null
           media_type?: string | null
-          view_once?: boolean
-          viewed_at?: string | null
           read_at?: string | null
           request_id: string
           sender_id: string
@@ -842,9 +838,6 @@ export type Database = {
           media_type: string
           music_name: string | null
           music_path: string | null
-          music_url: string | null
-          music_start: number
-          music_end: number
           storage_path: string
           user_id: string
         }
@@ -857,9 +850,6 @@ export type Database = {
           media_type: string
           music_name?: string | null
           music_path?: string | null
-          music_url?: string | null
-          music_start?: number
-          music_end?: number
           storage_path: string
           user_id: string
         }
