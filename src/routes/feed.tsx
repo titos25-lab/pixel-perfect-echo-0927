@@ -26,14 +26,15 @@ function Feed(){
  const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);const [reactions,setReactions]=useState<Record<string,Record<string,number>>>({});const [myReactions,setMyReactions]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [loadingMore,setLoadingMore]=useState(false);const [hasMore,setHasMore]=useState(true);const [actionBusy,setActionBusy]=useState("");
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [showEmojis,setShowEmojis]=useState(false);
- async function load(){
+ async function load(append=false){
   const [postResult,coupleResult]=await Promise.all([
    supabase.from("posts").select("id,author_id,body,image_url,created_at").order("created_at",{ascending:false}).limit(50),
    supabase.from("couple_posts").select("id,couple_label,body,created_at").order("created_at",{ascending:false}).limit(20)
   ]);
   if(postResult.error)throw new Error("Não foi possível carregar as publicações. Actualiza o feed.");
   if(coupleResult.error)console.warn("[Ágape Feed] Não foi possível carregar as jornadas:",coupleResult.error.message);
-  const rawPosts=postResult.data??[];\n  setHasMore(rawPosts.length===50);
+  const rawPosts=postResult.data??[];
+  setHasMore(rawPosts.length===50);
   const storagePosts=rawPosts.map(p=>({post:p,path:feedStoragePath(p.image_url)}));
   const storagePaths=storagePosts.flatMap(item=>item.path?[item.path]:[]);
   const signedByPath:Record<string,string>={};
@@ -62,9 +63,13 @@ function Feed(){
    if(memberResult.error)console.warn("[Ágape Feed] Perfis dos autores indisponíveis:",memberResult.error.message);
    (memberResult.data??[]).forEach(p=>{people[p.user_id]=p;});
   }
-  setPosts(current=>append?[...current,...list]:list);setCouplePosts(coupleResult.data??[]);\n  setComments(current=>append?{...current,...grouped}:grouped);\n  setLikes(current=>append?{...current,...count}:count);setLiked(current=>append?[...new Set([...current,...own])]:own);\n  setReactions(current=>append?{...current,...reactionCount}:reactionCount);setMyReactions(current=>append?{...current,...ownReactions}:ownReactions);setMembers(current=>append?{...current,...people}:people);
+  setPosts(current=>append?[...current,...list]:list);setCouplePosts(coupleResult.data??[]);
+  setComments(current=>append?{...current,...grouped}:grouped);
+  setLikes(current=>append?{...current,...count}:count);setLiked(current=>append?[...new Set([...current,...own])]:own);
+  setReactions(current=>append?{...current,...reactionCount}:reactionCount);setMyReactions(current=>append?{...current,...ownReactions}:ownReactions);setMembers(current=>append?{...current,...people}:people);
  }
- async function refresh(showLoading=true){if(showLoading)setLoading(true);setError("");try{await load(false);}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar o feed.");}finally{if(showLoading)setLoading(false);}}\n async function loadMore(){if(loadingMore||loading||!hasMore)return;setLoadingMore(true);try{await load(true);}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar mais publicações.");}finally{setLoadingMore(false);}}
+ async function refresh(showLoading=true){if(showLoading)setLoading(true);setError("");try{await load(false);}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar o feed.");}finally{if(showLoading)setLoading(false);}}
+ async function loadMore(){if(loadingMore||loading||!hasMore)return;setLoadingMore(true);try{await load(true);}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar mais publicações.");}finally{setLoadingMore(false);}}
  useEffect(()=>{if(user)void refresh();},[user?.id]);
  useEffect(()=>{if(!user?.id)return;
   // Register every Realtime callback before subscribe(); otherwise early events can be missed.
@@ -177,7 +182,9 @@ function Feed(){
     </div>
    </article>;})}
    {loading&&<p role="status" className="py-8 text-center text-muted-foreground">A carregar publicações…</p>}
-   {!loading&&!error&&posts.length===0&&<div className="py-10 text-center"><Newspaper className="mx-auto text-muted-foreground" size={30}/><p className="mt-3 font-medium">Ainda não há publicações.</p></div>}\n   {!loading&&posts.length>0&&hasMore&&<div className="flex justify-center py-4"><Button variant="outline" onClick={()=>void loadMore()} disabled={loadingMore}>{loadingMore?"A carregar…":"Carregar mais publicações"}</Button></div>}\n   {!loading&&posts.length>0&&!hasMore&&<p className="py-4 text-center text-xs text-muted-foreground">Chegaste ao fim das publicações.</p>}
+   {!loading&&!error&&posts.length===0&&<div className="py-10 text-center"><Newspaper className="mx-auto text-muted-foreground" size={30}/><p className="mt-3 font-medium">Ainda não há publicações.</p></div>}
+   {!loading&&posts.length>0&&hasMore&&<div className="flex justify-center py-4"><Button variant="outline" onClick={()=>void loadMore()} disabled={loadingMore}>{loadingMore?"A carregar…":"Carregar mais publicações"}</Button></div>}
+   {!loading&&posts.length>0&&!hasMore&&<p className="py-4 text-center text-xs text-muted-foreground">Chegaste ao fim das publicações.</p>}
   </div>
  </section>;
 }
