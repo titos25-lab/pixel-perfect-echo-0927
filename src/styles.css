@@ -84,3 +84,42 @@ a[href*="lovable.dev"].lovable-badge {
 .chat-composer audio { width: min(300px, 100%); }
 .chat-conversation audio { width:280px; min-width:0; max-width:100%; }
 @media(max-width:767px) { .chat-layout { height:calc(100dvh - 270px); min-height:350px; } .chat-textarea { order:-1; flex-basis:100%; } .chat-input > button:last-child { margin-left:auto; } .chat-conversation header { gap:6px; } .chat-conversation header p:last-child { font-size:10px; } }
+
+
+/* Ágape private chat: immersive mobile messaging layout */
+@media (max-width: 767px) {
+  .chat-page {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: flex;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background: var(--background);
+  }
+  .chat-page-title { padding: 14px 16px 10px; margin: 0; }
+  .chat-page-active .chat-page-title { display: none; }
+  .chat-page .chat-layout {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+  }
+  .chat-page-active .chat-layout > aside { display: none; }
+  .chat-page-active .chat-conversation { display: flex; min-height: 0; height: 100%; }
+  .chat-page .chat-conversation > header { min-height: 68px; padding-top: 10px; padding-bottom: 10px; }
+  .chat-page .chat-message-list { min-height: 0; padding: 14px 12px; overscroll-behavior: contain; }
+  .chat-page .chat-composer { padding-left: 12px; padding-right: 12px; }
+  .chat-page .chat-global-error { flex: 0 0 auto; margin: 8px 12px; }
+  .chat-page .chat-input { flex-wrap: nowrap; }
+  .chat-page .chat-textarea { max-height: 112px; }
+}
