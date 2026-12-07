@@ -1,7 +1,8 @@
 import {useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent} from "react";
 import {Link} from "@tanstack/react-router";
-import {Camera, ChevronLeft, ChevronRight, Music2, Pause, Play, Plus, RefreshCw, Trash2, X} from "lucide-react";
+import {Camera, ChevronLeft, ChevronRight, Music2, Pause, Play, Plus, RefreshCw, Trash2, X, Mic, Square} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {RecordingVisualizer} from "@/components/media/recording-visualizer";
 import {ImageEditor} from "@/components/media/image-editor";
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
 import {supabase} from "@/integrations/supabase/client";
@@ -166,6 +167,12 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   const [file, setFile] = useState<File | null>(null);
   const [editingFile,setEditingFile]=useState<File|null>(null);
   const [music, setMusic] = useState<File | null>(null);
+  const [voiceRecording,setVoiceRecording]=useState(false);
+  const [voiceSeconds,setVoiceSeconds]=useState(0);
+  const [voiceStream,setVoiceStream]=useState<MediaStream|null>(null);
+  const voiceRecorder=useRef<MediaRecorder|null>(null);
+  const voiceChunks=useRef<Blob[]>([]);
+  const voiceStarted=useRef(0);
   const [musicQuery,setMusicQuery]=useState("");
   const [musicTracks,setMusicTracks]=useState<Array<{trackId:number;trackName:string;artistName:string;previewUrl:string}>>([]);
   const [selectedTrack,setSelectedTrack]=useState<{trackId:number;trackName:string;artistName:string;previewUrl:string}|null>(null);
@@ -177,6 +184,28 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   const preview = usePreview(file); const musicPreview = usePreview(music);
   useEffect(()=>{if(!file)return;setMusicQuery(file.type.startsWith("video/")?"trending pop":"gospel worship");void searchTracks(file.type.startsWith("video/")?"trending pop":"gospel worship");},[file]);
   async function searchTracks(term:string){setSearchingMusic(true);try{const endpoint=(country:string)=>"https://itunes.apple.com/search?term="+encodeURIComponent(term)+"&entity=song&limit=15&country="+country;let response=await fetch(endpoint("MZ"));if(!response.ok)throw new Error("Pesquisa indisponível");let data=await response.json() as {results?:Array<{trackId:number;trackName:string;artistName:string;previewUrl?:string}>};if(!(data.results??[]).some(track=>track.previewUrl)){response=await fetch(endpoint("US"));if(!response.ok)throw new Error("Pesquisa indisponível");data=await response.json() as typeof data;}setMusicTracks((data.results??[]).filter((track):track is {trackId:number;trackName:string;artistName:string;previewUrl:string}=>typeof track.previewUrl==="string").map(track=>({trackId:track.trackId,trackName:track.trackName,artistName:track.artistName,previewUrl:track.previewUrl})));}catch{setMusicTracks([]);}finally{setSearchingMusic(false);}}
+  async function startVoiceRecording(){
+    if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setError("Este navegador não suporta gravação de voz.");return;}
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const preferred=["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+      const recorder=preferred?new MediaRecorder(stream,{mimeType:preferred}):new MediaRecorder(stream);
+      voiceChunks.current=[];voiceStarted.current=Date.now();setVoiceSeconds(0);setVoiceStream(stream);voiceRecorder.current=recorder;
+      recorder.ondataavailable=event=>{if(event.data.size)voiceChunks.current.push(event.data);};
+      recorder.onerror=()=>{stream.getTracks().forEach(track=>track.stop());setVoiceStream(null);setVoiceRecording(false);setError("A gravação de voz falhou. Tenta novamente.");};
+      recorder.onstop=()=>{
+        const mime=recorder.mimeType||"audio/webm";const extension=mime.includes("mp4")?"m4a":"webm";
+        const recorded=new File(voiceChunks.current,"agape-voz-"+Date.now()+"."+extension,{type:mime});
+        const issue=storyFileError(recorded,true);
+        if(issue)setError(issue);else{setMusic(recorded);setSelectedTrack(null);setError("");}
+        stream.getTracks().forEach(track=>track.stop());setVoiceStream(null);setVoiceRecording(false);voiceRecorder.current=null;
+      };
+      recorder.start(250);setVoiceRecording(true);setError("");
+    }catch{setError("Não foi possível aceder ao microfone. Autoriza o acesso nas definições do navegador.");}
+  }
+  function stopVoiceRecording(){if(voiceRecorder.current&&voiceRecorder.current.state!=="inactive")voiceRecorder.current.stop();}
+  useEffect(()=>{if(!voiceRecording)return;const timer=window.setInterval(()=>setVoiceSeconds(Math.floor((Date.now()-voiceStarted.current)/1000)),250);return()=>window.clearInterval(timer);},[voiceRecording]);
+  useEffect(()=>()=>{const recorder=voiceRecorder.current;if(recorder){recorder.onstop=null;if(recorder.state!=="inactive")recorder.stop();}voiceStream?.getTracks().forEach(track=>track.stop());},[voiceStream]);
   function choose(event: ChangeEvent<HTMLInputElement>, isMusic = false) {
     const chosen = event.target.files?.[0]; event.target.value = "";
     if (!chosen) return;
@@ -219,6 +248,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
       {musicTracks.length>0&&<div className="max-h-44 overflow-y-auto divide-y">{musicTracks.map(track=><div key={track.trackId} className="flex items-center gap-2 py-2"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{track.trackName}</p><p className="truncate text-xs text-muted-foreground">{track.artistName}</p></div><audio controls preload="none" src={track.previewUrl} className="h-8 max-w-[125px]"/><Button type="button" size="sm" variant={selectedTrack?.trackId===track.trackId?"default":"outline"} onClick={()=>{setSelectedTrack(track);setMusic(null);setMusicStart(0);setMusicEnd(15);setMusicPlaying(false);}}>Usar</Button></div>)}</div>}
       {!searchingMusic&&musicTracks.length===0&&<p className="text-xs text-muted-foreground">Pesquisa para encontrar sugestões de músicas e pré-escutar antes de escolher.</p>}
       {selectedTrack&&<div className="grid gap-2 rounded-lg bg-muted/60 p-3"><p className="text-xs font-semibold">Escolhe o trecho da música</p><audio ref={musicTrimRef} src={selectedTrack.previewUrl} onLoadedMetadata={e=>setMusicDuration(Math.min(30,e.currentTarget.duration||30))} onTimeUpdate={e=>{if(e.currentTarget.currentTime>=musicEnd){e.currentTarget.currentTime=musicStart;e.currentTarget.pause();setMusicPlaying(false);}}} className="hidden"/><div className="flex items-center justify-between text-xs"><span>Início: {musicStart.toFixed(1)} s</span><span>Fim: {musicEnd.toFixed(1)} s</span></div><label className="grid gap-1 text-xs">Ponto de início<input aria-label="Início do trecho" type="range" min="0" max={Math.max(0,musicDuration-3)} step=".5" value={musicStart} onChange={e=>{const v=Number(e.target.value);setMusicStart(v);if(musicEnd<v+3)setMusicEnd(Math.min(musicDuration,v+15));if(musicTrimRef.current)musicTrimRef.current.currentTime=v;}}/></label><label className="grid gap-1 text-xs">Ponto final<input aria-label="Fim do trecho" type="range" min={musicStart+3} max={musicDuration} step=".5" value={Math.min(musicEnd,musicDuration)} onChange={e=>setMusicEnd(Number(e.target.value))}/></label><div className="flex gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>{const a=musicTrimRef.current;if(!a)return;if(musicPlaying){a.pause();setMusicPlaying(false);}else{a.currentTime=musicStart;void a.play().then(()=>setMusicPlaying(true)).catch(()=>setError("Não foi possível reproduzir a pré-escuta."));}}}>{musicPlaying?"Parar pré-escuta":"Ouvir trecho"}</Button><Button type="button" size="sm" variant="ghost" onClick={()=>{setSelectedTrack(null);setMusicPlaying(false);}}>Remover música</Button></div><p className="text-[11px] text-muted-foreground">Pré-visualização limitada ao trecho seleccionado. A música é reproduzida no Story durante esse intervalo.</p></div>}
+      <div className="grid gap-2 rounded-lg border border-dashed p-3"><div className="flex items-center gap-2 text-sm font-medium"><Mic size={17}/> Gravar a tua própria voz</div><div className="flex items-center gap-3">{voiceRecording?<><RecordingVisualizer stream={voiceStream}/><span className="min-w-12 text-xs font-semibold tabular-nums">{Math.floor(voiceSeconds/60).toString().padStart(2,"0")}:{(voiceSeconds%60).toString().padStart(2,"0")}</span><Button type="button" size="sm" variant="destructive" onClick={stopVoiceRecording}><Square size={14}/> Terminar</Button></>:<Button type="button" size="sm" variant="outline" onClick={()=>void startVoiceRecording()} disabled={busy}><Mic size={15}/> Gravar voz</Button>}</div><p className="text-[11px] text-muted-foreground">A gravação será anexada ao Story como faixa de áudio. Podes ouvir antes de publicar.</p></div>
       <div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">Ou envia um ficheiro de áudio teu</span><Button type="button" variant="ghost" size="sm" asChild><label className="cursor-pointer">Escolher ficheiro<input aria-label="Ficheiro de música próprio" type="file" className="sr-only" accept={storyMusicTypes.join(",")} onChange={event=>choose(event,true)}/></label></Button></div>
     </div>
       {music && <div className="min-w-0"><div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-sm">{music.name}</span><Button type="button" variant="ghost" size="icon" aria-label="Remover música" onClick={() => setMusic(null)}><X size={16}/></Button></div><audio src={musicPreview} controls className="h-10 w-full"/></div>}
