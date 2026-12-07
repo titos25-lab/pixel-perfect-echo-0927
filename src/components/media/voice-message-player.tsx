@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {Pause,Play,RotateCcw,RotateCw,Volume2} from "lucide-react";
+import {Pause,Play} from "lucide-react";
 
 export function VoiceMessagePlayer({src}:{src:string}){
   const audio=useRef<HTMLAudioElement|null>(null);
