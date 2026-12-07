@@ -1,12 +1,85 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Heart, Menu, X, MessageCircle, Compass, Newspaper, Users, UserRound, LogIn, HandHeart, Camera, Bell, ShieldCheck, Video } from "lucide-react";
+import { Heart, Menu, X, MessageCircle, Compass, Newspaper, UserRound, LogIn, HandHeart, Camera, Bell, Video, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/account/auth-context";
 import { supabase } from "@/integrations/supabase/client";
-function useUnreadNotifications(userId?:string){const [count,setCount]=useState(0);useEffect(()=>{if(!userId){setCount(0);return;}let alive=true;const refresh=async()=>{const {count,error}=await (supabase.from("notifications" as any) as any).select("id",{count:"exact",head:true}).eq("recipient_id",userId).eq("is_read",false);if(alive&&!error)setCount(count??0);};void refresh();const channel=supabase.channel("agape-unread-"+userId+"-"+crypto.randomUUID()).on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+userId},()=>{void refresh();}).subscribe();return()=>{alive=false;void supabase.removeChannel(channel);};},[userId]);return count;}
-export function Logo(){return <Link to="/" className="flex items-center gap-2" aria-label="Ágape — início"><span className="grid size-9 place-items-center rounded-full bg-positive-soft text-positive"><Heart size={19} fill="currentColor"/></span><span className="text-xl font-semibold tracking-[0.16em]">Ágape</span></Link>;}
-export function Header(){const {user}=useAuth();const unread=useUnreadNotifications(user?.id);const [open,setOpen]=useState(false);const links=[{to:"/feed" as const,label:"Feed",icon:Newspaper},{to:"/stories" as const,label:"Stories",icon:Camera},{to:"/reels" as const,label:"Reels",icon:Video},{to:"/descobrir" as const,label:"Pessoas",icon:Compass},{to:"/conexoes" as const,label:"Conexões",icon:Users},{to:"/mensagens" as const,label:"Mensagens",icon:MessageCircle},{to:"/oracao" as const,label:"Oração",icon:HandHeart},{to:"/notificacoes" as const,label:"Notificações",icon:Bell},{to:"/verificacao" as const,label:"Verificação",icon:ShieldCheck}];return <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur"><div className="container mx-auto flex min-h-16 items-center justify-between gap-4 px-4"><Logo/><nav className="hidden items-center gap-5 md:flex">{user&&links.map(x=><Link key={x.to} to={x.to} className="text-sm text-muted-foreground hover:text-foreground" activeProps={{className:"font-semibold text-foreground"}}>{x.label}{x.to==="/notificacoes"&&unread>0&&<span className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{unread>99?"99+":unread}</span>}</Link>)}</nav><div className="flex items-center gap-2">{user?<><Button variant="outline" size="sm" asChild><Link to="/conta"><UserRound size={16}/> Perfil</Link></Button><Button variant="ghost" size="icon" className="md:hidden" onClick={()=>setOpen(!open)} aria-label="Abrir menu">{open?<X/>:<Menu/>}</Button></>:<Button size="sm" asChild><Link to="/auth">Entrar <LogIn size={16}/></Link></Button>}</div></div>{open&&user&&<nav className="grid gap-1 border-t p-3 md:hidden">{links.map(x=><Link key={x.to} to={x.to} onClick={()=>setOpen(false)} className="rounded-lg px-3 py-2 text-sm hover:bg-muted">{x.label}</Link>)}<Link to="/conta" onClick={()=>setOpen(false)} className="rounded-lg px-3 py-2 text-sm">Meu perfil</Link></nav>}</header>;}
-export function Footer(){return <footer className="mt-16 border-t bg-muted/30"><div className="container mx-auto flex flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between"><div><Logo/><p className="mt-2 text-sm text-muted-foreground">Conhecer. Conectar. Construir.</p></div><div className="flex flex-wrap gap-4 text-sm text-muted-foreground"><Link to="/como-funciona">Como funciona</Link><Link to="/jornada">Nossa Jornada</Link><Link to="/principios">Princípios</Link><Link to="/privacidade">Privacidade</Link><Link to="/auth">Criar conta</Link></div><p className="text-xs text-muted-foreground">© 2026 Ágape.</p></div></footer>;}
 
-export function BottomNavigation(){const {user}=useAuth();const pathname=useRouterState({select:s=>s.location.pathname});if(!user||pathname==="/mensagens")return null;const items=[{to:"/feed" as const,label:"Início",icon:Newspaper},{to:"/descobrir" as const,label:"Descobrir",icon:Compass},{to:"/feed" as const,label:"Publicar",icon:Camera,primary:true},{to:"/mensagens" as const,label:"Mensagens",icon:MessageCircle},{to:"/conta" as const,label:"Perfil",icon:UserRound}];return <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_18px_rgba(15,23,42,0.06)] backdrop-blur supports-[backdrop-filter]:bg-background/90 md:hidden"><div className="mx-auto grid max-w-xl grid-cols-5 px-2">{items.map(item=>{const active=pathname===item.to||pathname.startsWith(item.to+"/");const Icon=item.icon;return <Link key={item.label} to={item.to} hash={item.primary?"composer":undefined} aria-label={item.label} aria-current={active&&!item.primary?"page":undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[10px] transition-colors active:scale-95 ${item.primary?"text-primary":active?"font-semibold text-primary":"text-muted-foreground"}`}><span className={item.primary?"grid size-10 -translate-y-1 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-md":"relative grid size-7 place-items-center"}><Icon size={item.primary?22:21} strokeWidth={active?2.5:1.8}/></span><span className={item.primary?"-mt-1 font-semibold":"font-medium"}>{item.label}</span>{active&&!item.primary&&<span className="absolute bottom-1 h-1 w-1 rounded-full bg-primary"/>}</Link>;})}</div></nav>;}
+function useUnreadNotifications(userId?: string) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!userId) { setCount(0); return; }
+    let alive = true;
+    const refresh = async () => {
+      const { count, error } = await (supabase.from("notifications" as any) as any).select("id", { count: "exact", head: true }).eq("recipient_id", userId).eq("is_read", false);
+      if (alive && !error) setCount(count ?? 0);
+    };
+    void refresh();
+    const channel = supabase.channel("agape-unread-" + userId + "-" + crypto.randomUUID()).on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: "recipient_id=eq." + userId }, () => { void refresh(); }).subscribe();
+    return () => { alive = false; void supabase.removeChannel(channel); };
+  }, [userId]);
+  return count;
+}
+
+export function Logo() {
+  return <Link to="/feed" className="agape-brand" aria-label="Ágape — início"><span className="agape-brand-mark"><Heart size={19} fill="currentColor" /></span><span>ágape</span></Link>;
+}
+
+export function Header() {
+  const { user } = useAuth();
+  const unread = useUnreadNotifications(user?.id);
+  const [open, setOpen] = useState(false);
+  const pathname = useRouterState({ select: state => state.location.pathname });
+  const links = [
+    { to: "/feed" as const, label: "Início", icon: Newspaper },
+    { to: "/descobrir" as const, label: "Descobrir", icon: Compass },
+    { to: "/reels" as const, label: "Reels", icon: Video },
+    { to: "/oracao" as const, label: "Oração", icon: HandHeart },
+  ];
+  if (pathname === "/mensagens") return null;
+  return <header className="agape-header">
+    <div className="agape-header-inner">
+      <Logo />
+      {user && <nav className="agape-desktop-nav" aria-label="Navegação principal">
+        {links.map(item => <Link key={item.to} to={item.to} className="agape-nav-link" activeProps={{ className: "agape-nav-link is-active" }}>{item.label}</Link>)}
+      </nav>}
+      <div className="agape-header-actions">
+        {user ? <>
+          <Link to="/descobrir" className="agape-icon-action" aria-label="Pesquisar"><Search size={19} /></Link>
+          <Link to="/notificacoes" className="agape-icon-action agape-notification-action" aria-label="Notificações"><Bell size={19} />{unread > 0 && <span>{unread > 9 ? "9+" : unread}</span>}</Link>
+          <Link to="/mensagens" className="agape-icon-action" aria-label="Mensagens"><MessageCircle size={19} /></Link>
+          <Button variant="ghost" size="icon" className="agape-menu-toggle" onClick={() => setOpen(!open)} aria-label="Abrir menu">{open ? <X size={21} /> : <Menu size={21} />}</Button>
+        </> : <Button size="sm" asChild><Link to="/auth">Entrar <LogIn size={16} /></Link></Button>}
+      </div>
+    </div>
+    {open && user && <nav className="agape-mobile-menu">
+      {[...links, { to: "/mensagens" as const, label: "Mensagens", icon: MessageCircle }, { to: "/notificacoes" as const, label: "Notificações", icon: Bell }, { to: "/conexoes" as const, label: "Conexões", icon: Heart }, { to: "/conta" as const, label: "Perfil", icon: UserRound }].map(item => <Link key={item.to} to={item.to} onClick={() => setOpen(false)}><item.icon size={18} />{item.label}</Link>)}
+    </nav>}
+  </header>;
+}
+
+export function Footer() {
+  return <footer className="mt-16 border-t bg-muted/30"><div className="container mx-auto flex flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between"><div><Logo /><p className="mt-2 text-sm text-muted-foreground">Conhecer. Conectar. Construir.</p></div><div className="flex flex-wrap gap-4 text-sm text-muted-foreground"><Link to="/como-funciona">Como funciona</Link><Link to="/jornada">Nossa Jornada</Link><Link to="/principios">Princípios</Link><Link to="/privacidade">Privacidade</Link><Link to="/auth">Criar conta</Link></div><p className="text-xs text-muted-foreground">© 2026 Ágape.</p></div></footer>;
+}
+
+export function BottomNavigation() {
+  const { user } = useAuth();
+  const pathname = useRouterState({ select: state => state.location.pathname });
+  if (!user || pathname === "/mensagens") return null;
+  const items = [
+    { to: "/feed" as const, label: "Início", icon: Newspaper },
+    { to: "/descobrir" as const, label: "Descobrir", icon: Compass },
+    { to: "/feed" as const, label: "Publicar", icon: Camera, primary: true },
+    { to: "/mensagens" as const, label: "Chat", icon: MessageCircle },
+    { to: "/conta" as const, label: "Perfil", icon: UserRound },
+  ];
+  return <nav aria-label="Navegação principal" className="agape-bottom-nav">
+    {items.map(item => {
+      const active = pathname === item.to || pathname.startsWith(item.to + "/");
+      const Icon = item.icon;
+      return <Link key={item.label} to={item.to} hash={item.primary ? "composer" : undefined} aria-label={item.label} aria-current={active && !item.primary ? "page" : undefined} className={"agape-bottom-item " + (item.primary ? "is-publish" : active ? "is-active" : "")}>
+        <span className="agape-bottom-icon"><Icon size={item.primary ? 23 : 21} strokeWidth={active ? 2.5 : 1.8} /></span><span>{item.label}</span>
+      </Link>;
+    })}
+  </nav>;
+}
