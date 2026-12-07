@@ -22,7 +22,7 @@ function useUnreadNotifications(userId?: string) {
 }
 
 export function Logo() {
-  return <Link to="/feed" className="agape-brand" aria-label="Ágape — início"><span className="agape-brand-mark"><Heart size={19} fill="currentColor" /></span><span>ágape</span></Link>;
+  return <Link to="/" className="agape-brand" aria-label="Ágape — início"><span className="agape-brand-mark"><Heart size={19} fill="currentColor" /></span><span>ágape</span></Link>;
 }
 
 export function Header() {
