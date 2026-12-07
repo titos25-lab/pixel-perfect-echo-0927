@@ -218,3 +218,9 @@ button[class*="rounded-full"], a[class*="rounded-full"] { -webkit-tap-highlight-
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+
+/* Keep legacy page utility accents aligned with the Ágape blue palette */
+.text-emerald-800,.text-emerald-900,.text-emerald-950,.text-amber-800,.text-amber-900 { color:#1769e8 !important; }
+.bg-emerald-50,.bg-emerald-100,.bg-emerald-200,.bg-amber-50,.bg-amber-100 { background-color:#eaf2ff !important; }
+.border-emerald-200,.border-emerald-300,.border-amber-200 { border-color:#cfe0fb !important; }
