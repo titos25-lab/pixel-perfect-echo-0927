@@ -1,4 +1,4 @@
-import {createFileRoute,redirect,Link} from "@tanstack/react-router";
+import {createFileRoute,redirect,Link,useRouterState} from "@tanstack/react-router";
 import {useEffect,useState,type FormEvent,type ChangeEvent} from "react";
 import {Heart,MessageCircle,Send,Newspaper,ImagePlus,X,RefreshCw,Trash2,Compass,Plus,Camera} from "lucide-react";
 import {Button} from "@/components/ui/button";
@@ -17,6 +17,7 @@ type Reaction={id:string;post_id:string;user_id:string;reaction:"love"|"pray"|"h
 const reactionOptions=[{key:"love",emoji:"❤️",label:"Adoro"},{key:"pray",emoji:"🙏",label:"Amém"},{key:"haha",emoji:"😂",label:"Haha"},{key:"wow",emoji:"😮",label:"Uau"},{key:"sad",emoji:"😢",label:"Triste"},{key:"applause",emoji:"👏",label:"Apoio"}] as const;
 
 function Feed(){
+ const composerHash=useRouterState({select:state=>state.location.hash});
  const {user}=useAuth();
  const [posts,setPosts]=useState<Post[]>([]);
  const [couplePosts,setCouplePosts]=useState<CouplePost[]>([]);
@@ -25,8 +26,10 @@ function Feed(){
  const [comments,setComments]=useState<Record<string,Comment[]>>({});const [drafts,setDrafts]=useState<Record<string,string>>({});
  const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);const [reactions,setReactions]=useState<Record<string,Record<string,number>>>({});const [myReactions,setMyReactions]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [loadingMore,setLoadingMore]=useState(false);const [hasMore,setHasMore]=useState(true);const [actionBusy,setActionBusy]=useState("");
+ const [composerOpen,setComposerOpen]=useState(false);
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [showEmojis,setShowEmojis]=useState(false);
  async function load(append=false){
+  const offset=append?posts.length:0;
   const [postResult,coupleResult]=await Promise.all([
    supabase.from("posts").select("id,author_id,body,image_url,created_at").order("created_at",{ascending:false}).range(offset,offset+49),
    supabase.from("couple_posts").select("id,couple_label,body,created_at").order("created_at",{ascending:false}).limit(20)
@@ -41,7 +44,7 @@ function Feed(){
   if(storagePaths.length){
    const {data:signed,error:signedError}=await supabase.storage.from(feedPhotoBucket).createSignedUrls(storagePaths,3600);
    if(signedError)console.warn("[Ágape Feed] Não foi possível gerar URLs das fotografias:",signedError.message);
-   (signed??[]).forEach((item,index)=>{if(item.signedUrl)signedByPath[storagePaths[index]]=item.signedUrl;});
+   (signed??[]).forEach((item,index)=>{const path=storagePaths[index];if(item.signedUrl&&path)signedByPath[path]=item.signedUrl;});
   }
   const list:Post[]=storagePosts.map(({post,path})=>({...post,photoUrl:path?(signedByPath[path]??null):post.image_url}));
   const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const reactionCount:Record<string,Record<string,number>>={};const ownReactions:Record<string,string>={};const people:Record<string,Member>={};
@@ -75,7 +78,7 @@ function Feed(){
   // Register every Realtime callback before subscribe(); otherwise early events can be missed.
   let refreshTimer:ReturnType<typeof setTimeout>|undefined;
   const scheduleBackgroundRefresh=()=>{if(refreshTimer)clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{void refresh(false);},350);};
-  const channel=supabase.channel("agape-feed-"+user.id)
+  const channel=supabase.channel("agape-feed-"+user.id+"-"+crypto.randomUUID())
    .on("postgres_changes",{event:"*",schema:"public",table:"posts"},scheduleBackgroundRefresh)
    .on("postgres_changes",{event:"*",schema:"public",table:"couple_posts"},scheduleBackgroundRefresh)
    .on("postgres_changes",{event:"*",schema:"public",table:"post_comments"},scheduleBackgroundRefresh)
@@ -158,10 +161,11 @@ function Feed(){
   if(!user||post.author_id!==user.id||actionBusy||!window.confirm("Remover esta publicação?"))return;
   setActionBusy(post.id);setError("");try{const {error}=await supabase.from("posts").delete().eq("id",post.id).eq("author_id",user.id);if(error)throw error;const path=feedStoragePath(post.image_url);if(path)await supabase.storage.from(feedPhotoBucket).remove([path]);setNotice("Publicação removida.");await load();}catch{setError("Não foi possível remover a publicação.");}finally{setActionBusy("");}
  }
+ useEffect(()=>{if(composerHash==="composer")setComposerOpen(true);},[composerHash]);
  return <section className="container mx-auto social-feed px-4 pb-24">
-  <div className="mb-4 flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide feed-blue">Comunidade Ágape</p><h1 className="mt-1 social-feed-title">Feed</h1></div><div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to="/descobrir"><Compass size={16}/> Pessoas</Link></Button><Button variant="outline" size="icon" aria-label="Actualizar feed" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={17} className={loading?"animate-spin motion-reduce:animate-none":""}/></Button></div></div>
+  <div className="mb-4 flex items-center justify-between gap-3"><div><h1 className="social-feed-title">Para ti</h1></div><div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to="/descobrir"><Compass size={16}/> Pessoas</Link></Button><Button variant="outline" size="icon" aria-label="Actualizar feed" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={17} className={loading?"animate-spin motion-reduce:animate-none":""}/></Button></div></div>
   <StoriesExperience compact/>
-  {editingPhoto&&<ImageEditor file={editingPhoto} onCancel={()=>setEditingPhoto(null)} onSave={edited=>{setPhoto(edited);setEditingPhoto(null);}}/>}<form id="composer" onSubmit={publish} className="feed-composer scroll-mt-24">
+  {editingPhoto&&<ImageEditor file={editingPhoto} onCancel={()=>setEditingPhoto(null)} onSave={edited=>{setPhoto(edited);setEditingPhoto(null);}}/>}<div id="composer" className="scroll-mt-24"><Button variant="outline" className="feed-compose-trigger" onClick={()=>setComposerOpen(value=>!value)} aria-expanded={composerOpen}><Plus size={19}/> Partilhar um momento <Camera size={19}/></Button></div><form onSubmit={publish} className={"feed-composer scroll-mt-24 "+(!composerOpen?"hidden":"")}>
    <label htmlFor="post-body" className="text-sm font-semibold">Nova publicação</label>
    <textarea id="post-body" disabled={busy} className="mt-3 min-h-24 w-full rounded-md border bg-card p-3 text-sm" maxLength={3000} value={body} onChange={e=>setBody(e.target.value)} placeholder="O que gostarias de partilhar? Adiciona uma frase, versículo ou reflexão…"/><div className="mt-2 flex flex-wrap items-center gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>setShowEmojis(v=>!v)}>😊 Emojis</Button>{showEmojis&&["❤️","🙏","😊","😂","😍","🥰","👏","🙌","✨","😇","💍","💬","🕊️","📖"].map(emoji=><button type="button" key={emoji} className="rounded-lg p-1 text-xl hover:bg-muted" onClick={()=>setBody(v=>v+emoji)}>{emoji}</button>)}</div>
    {preview&&<div className="relative mt-3 overflow-hidden rounded-lg bg-muted"><img src={preview} alt="Pré-visualização da publicação" className="max-h-[420px] w-full object-contain"/><Button type="button" aria-label="Remover fotografia" disabled={busy} onClick={()=>setPhoto(null)} variant="secondary" size="icon" className="absolute right-2 top-2"><X size={17}/></Button></div>}

@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Heart, Menu, X, MessageCircle, Compass, Newspaper, UserRound, LogIn, HandHeart, Camera, Bell, Video, Search } from "lucide-react";
+import { Heart, Menu, X, MessageCircle, Compass, Newspaper, UserRound, LogIn, HandHeart, Camera, Bell, Video, Search, Plus, House } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/account/auth-context";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +31,7 @@ export function Header() {
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: state => state.location.pathname });
   const links = [
-    { to: "/feed" as const, label: "Início", icon: Newspaper },
+    { to: "/feed" as const, label: "Início", icon: House },
     { to: "/descobrir" as const, label: "Descobrir", icon: Compass },
     { to: "/reels" as const, label: "Reels", icon: Video },
     { to: "/oracao" as const, label: "Oração", icon: HandHeart },
@@ -67,9 +67,9 @@ export function BottomNavigation() {
   const pathname = useRouterState({ select: state => state.location.pathname });
   if (!user || pathname === "/mensagens") return null;
   const items = [
-    { to: "/feed" as const, label: "Início", icon: Newspaper },
-    { to: "/descobrir" as const, label: "Descobrir", icon: Compass },
-    { to: "/feed" as const, label: "Publicar", icon: Camera, primary: true },
+    { to: "/feed" as const, label: "Início", icon: House },
+    { to: "/reels" as const, label: "Reels", icon: Video },
+    { to: "/feed" as const, label: "Publicar", icon: Plus, primary: true },
     { to: "/mensagens" as const, label: "Chat", icon: MessageCircle },
     { to: "/conta" as const, label: "Perfil", icon: UserRound },
   ];
@@ -77,7 +77,7 @@ export function BottomNavigation() {
     {items.map(item => {
       const active = pathname === item.to || pathname.startsWith(item.to + "/");
       const Icon = item.icon;
-      return <Link key={item.label} to={item.to} hash={item.primary ? "composer" : undefined} aria-label={item.label} aria-current={active && !item.primary ? "page" : undefined} className={"agape-bottom-item " + (item.primary ? "is-publish" : active ? "is-active" : "")}>
+      return <Link key={item.label} to={item.to} {...(item.primary ? {hash: "composer"} : {})} aria-label={item.label} aria-current={active && !item.primary ? "page" : undefined} className={"agape-bottom-item " + (item.primary ? "is-publish" : active ? "is-active" : "")}>
         <span className="agape-bottom-icon"><Icon size={item.primary ? 23 : 21} strokeWidth={active ? 2.5 : 1.8} /></span><span>{item.label}</span>
       </Link>;
     })}

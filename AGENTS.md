@@ -38,3 +38,5 @@ use the editor.
 - Share Stories loading, creation and playback between the feed and Stories page; private music files inherit Story visibility and database-stamped 24-hour expiry so the two views cannot diverge.
 
 - Keep chat MIME validation and recorder format selection in chat-media; previews use revocable object URLs and persisted attachments use private signed URLs, so mobile recording and uploaded files share the same rules.
+
+- Keep the reference-inspired social layout in semantic CSS tokens; profile galleries precede optional editing, and Reels use scroll-snapped native video to preserve real media and accessible controls.

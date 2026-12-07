@@ -24,3 +24,6 @@
 - [ ] Etapa 5: testes, segurança e preparação de lançamento.
 
 O pedido actual começa pela etapa 1; etapas posteriores são desenvolvimento futuro, não funcionalidades concluídas.
+# Layout de referência
+
+- [x] Adaptar Feed, Stories, navegação, perfil e Reels à referência verde escolhida, preservando contas e funcionalidades reais; verificado no telemóvel e computador.

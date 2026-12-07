@@ -29,7 +29,7 @@ function MemberPage(){
   if(paths.length){
    const {data:signed,error:signedError}=await supabase.storage.from(feedPhotoBucket).createSignedUrls(paths,3600);
    if(signedError)console.warn("[Ágape Perfil] Não foi possível gerar URLs da galeria:",signedError.message);
-   (signed??[]).forEach((item,index)=>{if(item.signedUrl)signedByPath[paths[index]]=item.signedUrl;});
+   (signed??[]).forEach((item,index)=>{const path=paths[index];if(item.signedUrl&&path)signedByPath[path]=item.signedUrl;});
   }
   const items=rows.map(post=>{const path=feedStoragePath(post.image_url);return {...post,photoUrl:path?(signedByPath[path]??""):post.image_url??""};}).filter(post=>Boolean(post.photoUrl));
   setGallery(items);

@@ -25,6 +25,7 @@ import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as OracaoRouteImport } from './routes/oracao'
 import { Route as PrincipiosRouteImport } from './routes/principios'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as ReelsRouteImport } from './routes/reels'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StoriesRouteImport } from './routes/stories'
 import { Route as VerificacaoRouteImport } from './routes/verificacao'
@@ -110,6 +111,11 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
   path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReelsRoute = ReelsRouteImport.update({
+  id: '/reels',
+  path: '/reels',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/oracao': typeof OracaoRoute
   '/principios': typeof PrincipiosRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/stories': typeof StoriesRoute
   '/verificacao': typeof VerificacaoRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/oracao': typeof OracaoRoute
   '/principios': typeof PrincipiosRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/stories': typeof StoriesRoute
   '/verificacao': typeof VerificacaoRoute
@@ -198,6 +206,7 @@ export interface FileRoutesById {
   '/oracao': typeof OracaoRoute
   '/principios': typeof PrincipiosRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/reels': typeof ReelsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/stories': typeof StoriesRoute
   '/verificacao': typeof VerificacaoRoute
@@ -222,6 +231,7 @@ export interface FileRouteTypes {
     | '/oracao'
     | '/principios'
     | '/privacidade'
+    | '/reels'
     | '/reset-password'
     | '/stories'
     | '/verificacao'
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/oracao'
     | '/principios'
     | '/privacidade'
+    | '/reels'
     | '/reset-password'
     | '/stories'
     | '/verificacao'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/oracao'
     | '/principios'
     | '/privacidade'
+    | '/reels'
     | '/reset-password'
     | '/stories'
     | '/verificacao'
@@ -291,6 +303,7 @@ export interface RootRouteChildren {
   OracaoRoute: typeof OracaoRoute
   PrincipiosRoute: typeof PrincipiosRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  ReelsRoute: typeof ReelsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   StoriesRoute: typeof StoriesRoute
   VerificacaoRoute: typeof VerificacaoRoute
@@ -411,6 +424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacidadeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reels': {
+      id: '/reels'
+      path: '/reels'
+      fullPath: '/reels'
+      preLoaderRoute: typeof ReelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -477,6 +497,7 @@ const rootRouteChildren: RootRouteChildren = {
   OracaoRoute: OracaoRoute,
   PrincipiosRoute: PrincipiosRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  ReelsRoute: ReelsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   StoriesRoute: StoriesRoute,
   VerificacaoRoute: VerificacaoRoute,

@@ -99,7 +99,7 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
     } catch (issue) {setError(issue instanceof Error ? issue.message : "Não foi possível eliminar o Story.");}
     finally {setDeleting(false);}
   }
-  return <section aria-label="Stories de 24 horas" className="mb-5">
+  return <section aria-label="Stories de 24 horas" className={compact?"stories-circular mb-5":"mb-5"}>
     <div className="mb-3 flex items-center justify-between gap-2">
       {compact ? <h2 className="text-sm font-semibold">Stories · 24 h</h2> : <h2 className="font-semibold">Stories recentes</h2>}
       <div className="flex items-center gap-2">{compact && <Link to="/stories" className="text-xs font-semibold text-primary">Ver todos</Link>}
@@ -234,7 +234,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
       setError(issue instanceof Error ? issue.message : "Não foi possível publicar o Story.");
     } finally {setBusy(false);}
   }
-  return <Dialog open={open} onOpenChange={value => {if (!value && !busy) onClose();}}><DialogContent className="max-h-[90dvh] w-[calc(100%-24px)] overflow-y-auto rounded-lg">
+  return <Dialog open={open} onOpenChange={value => {if (!value && !busy) onClose();}}><DialogContent className="story-composer-dialog max-h-[90dvh] w-[calc(100%-24px)] overflow-y-auto rounded-lg">
     <DialogTitle>Criar Story</DialogTitle><DialogDescription>Disponível durante 24 horas.</DialogDescription>
     {editingFile&&<ImageEditor file={editingFile} onCancel={()=>setEditingFile(null)} onSave={edited=>{setFile(edited);setEditingFile(null);setSelectedTrack(null);setMusic(null);}}/>}<form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
       {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(music)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}

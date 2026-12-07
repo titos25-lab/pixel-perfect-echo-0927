@@ -87,7 +87,7 @@ function Messages(){
   if(mediaPaths.length){
    const {data:signed,error:signedError}=await supabase.storage.from("agape-chat-media").createSignedUrls(mediaPaths,3600);
    if(signedError)console.warn("[Ágape Chat] Não foi possível gerar URLs dos anexos:",signedError.message);
-   (signed??[]).forEach((item,index)=>{if(item.signedUrl)signedByPath[mediaPaths[index]]=item.signedUrl;});
+   (signed??[]).forEach((item,index)=>{const path=mediaPaths[index];if(item.signedUrl&&path)signedByPath[path]=item.signedUrl;});
   }
   const enriched:Msg[]=rawMessages.map(message=>({...message,mediaUrl:message.media_path?(signedByPath[message.media_path]??null):null}));
   if(conversationRef.current!==active.id)return;
