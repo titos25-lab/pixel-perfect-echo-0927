@@ -6,7 +6,8 @@ export function VoiceMessagePlayer({src}:{src:string}){
   const [playing,setPlaying]=useState(false);
   const [duration,setDuration]=useState(0);
   const [current,setCurrent]=useState(0);
-  const [speed,setSpeed]=useState(1);\n  const [failed,setFailed]=useState(false);\n  const [ready,setReady]=useState(false);
+  const [speed,setSpeed]=useState(1);
+  const [failed,setFailed]=useState(false);\n  const [ready,setReady]=useState(false);
   useEffect(()=>{if(audio.current)audio.current.playbackRate=speed;},[speed]);
   useEffect(()=>{setPlaying(false);setCurrent(0);setDuration(0);setFailed(false);setReady(false);if(audio.current){audio.current.pause();audio.current.currentTime=0;audio.current.load();}},[src]);
   const format=(value:number)=>{if(!Number.isFinite(value))return "0:00";const seconds=Math.floor(value);return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");};
