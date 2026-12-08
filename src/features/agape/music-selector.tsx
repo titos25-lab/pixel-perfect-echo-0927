@@ -5,7 +5,6 @@ import {Button} from "@/components/ui/button";
 export type MusicTrack={id:string;title:string;artist:string;preview_url:string;artwork_url:string|null;duration:number;access:string};
 type Props={tracks:MusicTrack[];selectedTrack:MusicTrack|null;query:string;searching:boolean;onQuery:(value:string)=>void;onSearch:(value:string)=>void;onSelect:(track:MusicTrack|null)=>void};
 const categories=[{label:"Em alta",term:"trending gospel",icon:TrendingUp},{label:"Favoritas",term:"worship gospel",icon:Heart},{label:"Tendências",term:"viral amapiano",icon:Sparkles},{label:"Mood",term:"chill acoustic",icon:AudioLines}];
-const stamp=(n:number)=>{const s=Math.max(0,Math.floor(n));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
 export function StoryMusicSelector(p:Props){
  const [tab,setTab]=useState("Em alta");
  return <section className="agape-music-sheet" aria-label="Seleccionar música">
