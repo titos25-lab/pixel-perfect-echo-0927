@@ -198,11 +198,20 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
         uploaded.push(path); return path;
       }
       const storagePath = await upload(file);
-      const storyData = {user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: null, music_url: selectedTrack?.preview_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : null, music_start:0, music_end:15, music_volume:0.75} as const;
-      let result = await supabase.from("stories").insert(storyData).select("id").single();
-      if(result.error && /music_|column.*does not exist|schema cache/i.test(result.error.message)){const {music_path: _musicPath, music_url: _musicUrl, music_name: _musicName, music_start: _musicStart, music_end: _musicEnd, music_volume: _musicVolume, ...legacyStoryData}=storyData;result=await supabase.from("stories").insert(legacyStoryData).select("id").single();}
+      const baseStory = {user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim()};
+      let result;
+      if (selectedTrack) {
+        const storyWithMusic = {...baseStory, music_path:null, music_url:selectedTrack.preview_url, music_name:(selectedTrack.title + " — " + selectedTrack.artist).slice(0,160), music_start:0, music_end:15, music_volume:0.75};
+        result = await supabase.from("stories").insert(storyWithMusic).select("id").single();
+        // A schema antiga or a music constraint must not prevent the media itself from publishing.
+        if (result.error) result = await supabase.from("stories").insert(baseStory).select("id").single();
+      } else {
+        result = await supabase.from("stories").insert(baseStory).select("id").single();
+      }
       if (result.error) throw new Error("Falha ao guardar o Story: " + result.error.message);
-      inserted = true; setFile(null); setSelectedTrack(null); setMusicTracks([]); setCaption(""); onPublished();
+      inserted = true;
+      setFile(null); setSelectedTrack(null); setMusicTracks([]); setCaption("");
+      onPublished();
     } catch (issue) {
       if (!inserted && uploaded.length) await supabase.storage.from(storyBucket).remove(uploaded);
       setError(issue instanceof Error ? issue.message : "Não foi possível publicar o Story.");
