@@ -102,7 +102,7 @@ function Messages(){
   const enriched:Msg[]=rawMessages.map(message=>({...message,mediaUrl:message.media_path?(signedByPath[message.media_path]??null):null}));
   if(conversationRef.current!==active.id)return;
   setMessages(enriched);
-  setLatestByRequest(current=>({...current,[active.id]:enriched[enriched.length-1]}));
+  if(enriched.length)setLatestByRequest(current=>({...current,[active.id]:enriched[enriched.length-1]}));
   if(user){await supabase.rpc("mark_conversation_messages_read",{p_request_id:active.id});setUnreadByRequest(current=>({...current,[active.id]:0}));}
  }
  useEffect(()=>{
