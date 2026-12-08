@@ -202,13 +202,13 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
       let result;
       if (selectedTrack) {
         const storyWithMusic = {...baseStory, music_path:null, music_url:selectedTrack.preview_url, music_name:(selectedTrack.title + " — " + selectedTrack.artist).slice(0,160), music_start:0, music_end:15, music_volume:0.75};
-        result = await supabase.from("stories").insert(storyWithMusic).select("id").single();
+        result = await supabase.from("stories").insert(storyWithMusic);
         // A schema antiga or a music constraint must not prevent the media itself from publishing.
-        if (result.error) result = await supabase.from("stories").insert(baseStory).select("id").single();
+        if (result.error) result = await supabase.from("stories").insert(baseStory);
       } else {
-        result = await supabase.from("stories").insert(baseStory).select("id").single();
+        result = await supabase.from("stories").insert(baseStory);
       }
-      if (result.error) throw new Error("Falha ao guardar o Story: " + result.error.message);
+      if (result.error) { const detail = [result.error.message, result.error.details, result.error.hint, result.error.code].filter(Boolean).join(" · "); throw new Error("Falha ao guardar o Story: " + detail); }
       inserted = true;
       setFile(null); setSelectedTrack(null); setMusicTracks([]); setCaption("");
       onPublished();
