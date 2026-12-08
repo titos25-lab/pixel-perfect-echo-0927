@@ -179,12 +179,14 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   const [selectedTrack,setSelectedTrack]=useState<MusicTrack|null>(null);
   const [musicStart,setMusicStart]=useState(0); const [musicEnd,setMusicEnd]=useState(15); const [musicDuration,setMusicDuration]=useState(0); const [musicVolume,setMusicVolume]=useState(75);
   const [searchingMusic,setSearchingMusic]=useState(false);
+  const musicCache=useRef(new Map<string,MusicTrack[]>());
+  const musicRequest=useRef(0);
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const preview = usePreview(file); const musicPreview = usePreview(music);
-  useEffect(()=>{if(!file)return;const term=file.type.startsWith("video/")?"trending pop":"gospel worship";setMusicQuery(term);void searchTracks(term);},[file]);
-  async function searchTracks(term:string){if(!term.trim())return;setSearchingMusic(true);setError("");try{const {data,error:invokeError}=await supabase.functions.invoke("soundcloud-search",{body:{q:term.trim()}});if(invokeError)throw invokeError;if(data?.error)throw new Error(data.error);setMusicTracks(Array.isArray(data?.tracks)?data.tracks:[]);}catch(issue){setMusicTracks([]);setError(issue instanceof Error?issue.message:"Não foi possível pesquisar no SoundCloud. Verifica a configuração da integração.");}finally{setSearchingMusic(false);}}
+  useEffect(()=>{if(!file)return;const term=file.type.startsWith("video/")?"trending gospel":"gospel worship";setMusicQuery(term);void searchTracks(term);},[file]);
+  async function searchTracks(term:string){const query=term.trim();if(!query)return;const key=query.toLowerCase();const request=++musicRequest.current;const cached=musicCache.current.get(key);if(cached){setMusicTracks(cached);setSearchingMusic(false);setError("");return;}setSearchingMusic(true);setError("");try{const {data,error:invokeError}=await supabase.functions.invoke("soundcloud-search",{body:{q:query}});if(invokeError)throw invokeError;if(data?.error)throw new Error(data.error);const tracks=Array.isArray(data?.tracks)?data.tracks as MusicTrack[]:[];musicCache.current.set(key,tracks);if(request===musicRequest.current)setMusicTracks(tracks);}catch(issue){if(request===musicRequest.current){setMusicTracks([]);setError(issue instanceof Error?issue.message:"Não foi possível pesquisar no SoundCloud. Verifica a configuração da integração.");}}finally{if(request===musicRequest.current)setSearchingMusic(false);}}
   async function startVoiceRecording(){
     if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setError("Este navegador não suporta gravação de voz.");return;}
     try{

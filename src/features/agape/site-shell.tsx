@@ -68,6 +68,7 @@ export function BottomNavigation() {
   if (!user || pathname === "/mensagens") return null;
   const items = [
     { to: "/feed" as const, label: "Início", icon: House },
+    { to: "/descobrir" as const, label: "Pessoas", icon: Compass },
     { to: "/reels" as const, label: "Reels", icon: Video },
     { to: "/feed" as const, label: "Publicar", icon: Plus, primary: true },
     { to: "/mensagens" as const, label: "Chat", icon: MessageCircle },
