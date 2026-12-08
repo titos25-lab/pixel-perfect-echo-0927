@@ -217,7 +217,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
       setError(issue instanceof Error ? issue.message : "Não foi possível publicar o Story.");
     } finally {setBusy(false);}
   }
-  return <Dialog open={open && !editingFile} onOpenChange={value => {if (!value && !busy) onClose();}}><DialogContent className="story-composer-dialog max-h-[90dvh] w-[calc(100%-24px)] overflow-y-auto rounded-lg">
+  return <><Dialog open={open && !editingFile} onOpenChange={value => {if (!value && !busy) onClose();}}><DialogContent className="story-composer-dialog max-h-[90dvh] w-[calc(100%-24px)] overflow-y-auto rounded-lg">
     <DialogTitle>Criar Story</DialogTitle><DialogDescription>Disponível durante 24 horas.</DialogDescription>
     <form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
       {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(selectedTrack)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}
