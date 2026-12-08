@@ -605,3 +605,71 @@ pre, code, p, h1, h2, h3, label, span { overflow-wrap: anywhere; }
   .chat-page-active .chat-textarea { max-height:96px; }
   .chat-page-active .chat-global-error { flex:0 0 auto; }
 }
+
+
+/* Story viewer: stable centred media stage; never anchor the video to the top-left. */
+.story-dialog {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  translate: none !important;
+  overflow: hidden !important;
+}
+.story-player {
+  position: relative !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+.story-player-media {
+  position: relative !important;
+  inset: auto !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+.story-player-media img,
+.story-player-media video {
+  position: relative !important;
+  inset: auto !important;
+  display: block !important;
+  flex: 0 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: auto !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+.story-player-header { top: max(18px,calc(env(safe-area-inset-top) + 10px)) !important; }
+.story-player-footer { bottom: 0 !important; }
+@media (max-width: 767px) {
+  .story-dialog { inset: 0 !important; width: 100vw !important; height: 100dvh !important; }
+  .story-player-media img,
+  .story-player-media video { width: 100% !important; height: 100% !important; object-fit: contain !important; }
+}
+
+/* Reels must always be selected from the device gallery, never launch the camera. */
