@@ -7,7 +7,8 @@ import {ImageEditor} from "@/components/media/image-editor";
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
-import {activeStories, storyBucket, storyFileError, storyImageTypes, storyVideoTypes, storyMusicTypes, type Story} from "./stories-data";
+import {activeStories, storyBucket, storyFileError, storyImageTypes, storyVideoTypes, type Story} from "./stories-data";
+import {StoryMusicSelector, type MusicTrack} from "./music-selector";
 
 function usePreview(file: File | null) {
   const [url, setUrl] = useState("");
@@ -36,9 +37,9 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
       // music_url was added by a later migration. Retry without it on older Supabase schemas
       // so existing Stories remain visible while the database migration is being applied.
       const query = await supabase.from("stories")
-        .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name,music_url,music_start,music_end")
+        .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name,music_url,music_start,music_end,music_volume")
         .gt("expires_at", new Date().toISOString()).order("created_at", {ascending: false}).limit(100);
-      let rows = (query.data ?? []) as Array<{id:string;user_id:string;storage_path:string;media_type:string;caption:string;created_at:string;expires_at:string;music_path:string|null;music_name:string|null;music_url?:string|null;music_start?:number|null;music_end?:number|null}>;
+      let rows = (query.data ?? []) as Array<{id:string;user_id:string;storage_path:string;media_type:string;caption:string;created_at:string;expires_at:string;music_path:string|null;music_name:string|null;music_url?:string|null;music_start?:number|null;music_end?:number|null;music_volume?:number|null}>;
       if (query.error && /music_url|column.*does not exist|schema cache/i.test(query.error.message)) {
         const legacy = await supabase.from("stories")
           .select("id,user_id,storage_path,media_type,caption,created_at,expires_at,music_path,music_name")
@@ -56,7 +57,7 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
           supabase.storage.from(storyBucket).createSignedUrl(row.storage_path, 1800),
           row.music_path ? supabase.storage.from(storyBucket).createSignedUrl(row.music_path, 1800) : null,
         ]);
-        return {...row, url: media.data?.signedUrl ?? "", musicUrl: (row as typeof row & {music_url?:string|null}).music_url ?? music?.data?.signedUrl ?? null, musicStart:row.music_start??0, musicEnd:row.music_end??15, name: names.get(row.user_id) || "Membro Ágape"};
+        return {...row, url: media.data?.signedUrl ?? "", musicUrl: (row as typeof row & {music_url?:string|null}).music_url ?? music?.data?.signedUrl ?? null, musicStart:row.music_start??0, musicEnd:row.music_end??15, musicVolume:row.music_volume??1, name: names.get(row.user_id) || "Membro Ágape"};
       }));
       setStories(resolved);
     } catch (issue) {setError(issue instanceof Error ? issue.message : "Não foi possível carregar os Stories.");}
@@ -156,7 +157,7 @@ function StoryPlayback({story, onNext, onPrevious, children}: {story: Story; onN
     <div className="story-player-header"><span className="min-w-0 flex-1"><strong className="block truncate">{story.name}</strong><span className="text-xs">{Math.max(1, Math.ceil((Date.now() - Date.parse(story.created_at)) / 60000))} min · 24 h</span></span>{children}<Button variant="ghost" size="icon" aria-label={paused ? "Retomar Story" : "Pausar Story"} onClick={() => setPaused(value => !value)}>{paused ? <Play size={17}/> : <Pause size={17}/>}</Button></div>
     <div className="story-player-media">{story.url ? (story.media_type === "video" ? <video ref={video} src={story.url} controls autoPlay playsInline muted={Boolean(story.musicUrl)} onEnded={onNext}/> : <img src={story.url} alt={story.caption || "Story de " + story.name}/>) : <p>Este ficheiro está indisponível.</p>}</div>
     <div className="story-player-footer">{story.caption && <p className="whitespace-pre-wrap break-words text-sm">{story.caption}</p>}
-      {story.musicUrl && <div className="mt-2"><p className="mb-2 flex items-center gap-2 text-xs"><Music2 size={15}/><span className="truncate">{story.music_name}</span></p>{story.musicUrl.includes("soundcloud.com/") ? <iframe title={"Música: "+(story.music_name??"SoundCloud")} width="100%" height="120" scrolling="no" allow="autoplay" loading="lazy" src={"https://w.soundcloud.com/player/?url="+encodeURIComponent(story.musicUrl)+"&color=%230066cc&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"}/> : <audio ref={audio} src={story.musicUrl} autoPlay controls className="h-9 w-full" aria-label="Música do Story" onLoadedMetadata={e=>{e.currentTarget.currentTime=(story as Story & {musicStart?:number}).musicStart??0;}} onTimeUpdate={e=>{const end=(story as Story & {musicEnd?:number}).musicEnd??15;if(e.currentTarget.currentTime>=end)e.currentTarget.currentTime=(story as Story & {musicStart?:number}).musicStart??0;}}/>}</div>}
+      {story.musicUrl && <div className="mt-2"><p className="mb-2 flex items-center gap-2 text-xs"><Music2 size={15}/><span className="truncate">{story.music_name}</span></p>{story.musicUrl.includes("soundcloud.com/") ? <iframe title={"Música: "+(story.music_name??"SoundCloud")} width="100%" height="120" scrolling="no" allow="autoplay" loading="lazy" src={"https://w.soundcloud.com/player/?url="+encodeURIComponent(story.musicUrl)+"&color=%230066cc&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"}/> : <audio ref={audio} src={story.musicUrl} autoPlay controls className="h-9 w-full" aria-label="Música do Story" onLoadedMetadata={e=>{e.currentTarget.volume=(story as Story & {musicVolume?:number}).musicVolume??1;e.currentTarget.currentTime=(story as Story & {musicStart?:number}).musicStart??0;}} onTimeUpdate={e=>{const end=(story as Story & {musicEnd?:number}).musicEnd??15;if(e.currentTarget.currentTime>=end)e.currentTarget.currentTime=(story as Story & {musicStart?:number}).musicStart??0;}}/>}</div>}
       <div className="mt-3 flex justify-between"><Button variant="ghost" size="icon" aria-label="Story anterior" onClick={onPrevious}><ChevronLeft/></Button><Button variant="ghost" size="icon" aria-label="Próximo Story" onClick={onNext}><ChevronRight/></Button></div>
     </div>
   </div>;
@@ -175,7 +176,8 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   const voiceStarted=useRef(0);
   const [musicQuery,setMusicQuery]=useState("");
   const [musicTracks,setMusicTracks]=useState<Array<{id:string;title:string;artist:string;permalink_url:string;artwork_url:string|null;duration:number;access:string}>>([]);
-  const [selectedTrack,setSelectedTrack]=useState<{id:string;title:string;artist:string;permalink_url:string;artwork_url:string|null;duration:number;access:string}|null>(null);
+  const [selectedTrack,setSelectedTrack]=useState<MusicTrack|null>(null);
+  const [musicStart,setMusicStart]=useState(0); const [musicEnd,setMusicEnd]=useState(15); const [musicDuration,setMusicDuration]=useState(0); const [musicVolume,setMusicVolume]=useState(75);
   const [searchingMusic,setSearchingMusic]=useState(false);
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
@@ -225,7 +227,9 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
         uploaded.push(path); return path;
       }
       const storagePath = await upload(file); const musicPath = music ? await upload(music) : null;
-      const result = await supabase.from("stories").insert({user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: musicPath, music_url: selectedTrack?.permalink_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : (music ? music.name.slice(0, 160) : null), music_start:0, music_end:15}).select("id").single();
+      const storyData = {user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: musicPath, music_url: selectedTrack?.permalink_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : (music ? music.name.slice(0, 160) : null), music_start:music ? musicStart : 0, music_end:music ? musicEnd : 15, music_volume:music ? musicVolume/100 : 1} as const;
+      let result = await supabase.from("stories").insert(storyData).select("id").single();
+      if(result.error && /music_volume|column.*does not exist|schema cache/i.test(result.error.message)){const {music_volume: _legacyVolume, ...legacyStoryData}=storyData;result=await supabase.from("stories").insert(legacyStoryData).select("id").single();}
       if (result.error) throw new Error("Não foi possível publicar o Story. Tenta novamente.");
       inserted = true; setFile(null); setMusic(null); setSelectedTrack(null); setMusicTracks([]); setCaption(""); onPublished();
     } catch (issue) {
@@ -239,19 +243,8 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
       {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(music)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}
       <Button type="button" variant="outline" asChild><label className="cursor-pointer"><Camera size={18}/>{file ? "Trocar fotografia ou vídeo" : "Fotografia ou vídeo"}<input aria-label="Fotografia ou vídeo do Story" className="sr-only" type="file" accept={[...storyImageTypes, ...storyVideoTypes].join(",")} onChange={event => choose(event)}/></label></Button>
       <textarea aria-label="Legenda do Story" placeholder="Adiciona uma legenda…" value={caption} onChange={event => setCaption(event.target.value)} maxLength={500} rows={2} className="w-full rounded-md border bg-background p-3 text-sm"/>
-      {file && <div className="grid gap-2 rounded-xl border p-3">
-      <div className="flex items-center gap-2 font-medium text-sm"><Music2 size={18}/> Adicionar música <span className="ml-auto text-[10px] font-medium text-orange-500">SoundCloud</span></div>
-      <div className="flex gap-2"><input value={musicQuery} onChange={e=>setMusicQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void searchTracks(musicQuery);}}} placeholder="Pesquisar música ou artista" className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/><Button type="button" variant="outline" disabled={searchingMusic||!musicQuery.trim()} onClick={()=>void searchTracks(musicQuery)}>Pesquisar</Button></div>
-      <div className="flex flex-wrap gap-1.5">{["Gospel worship","Louvor","Adoração","Afrobeat","Amapiano","Românticas","Trending"].map(term=><button type="button" key={term} onClick={()=>{setMusicQuery(term);void searchTracks(term);}} className="rounded-full border px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-muted">{term}</button>)}</div>
-      {searchingMusic&&<p className="text-xs text-muted-foreground">A procurar músicas…</p>}
-      {musicTracks.length>0&&<div className="max-h-64 overflow-y-auto divide-y">{musicTracks.map(track=><div key={track.id} className="flex items-center gap-3 py-2"><img src={track.artwork_url||""} alt="" className="h-11 w-11 shrink-0 rounded-md bg-muted object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{track.title}</p><p className="truncate text-xs text-muted-foreground">{track.artist}</p><p className="text-[10px] text-muted-foreground">{track.access==="playable"?"Disponível para reprodução":"Pré-visualização limitada"}</p></div><Button type="button" size="sm" variant={selectedTrack?.id===track.id?"default":"outline"} onClick={()=>{setSelectedTrack(track);setMusic(null);}}>Usar</Button></div>)}</div>}
-      {!searchingMusic&&musicTracks.length===0&&<p className="text-xs text-muted-foreground">Pesquisa músicas e artistas no SoundCloud. A pré-escuta oficial será apresentada ao escolher uma faixa.</p>}
-      {selectedTrack&&<div className="grid gap-2 rounded-lg bg-muted/60 p-3"><div className="flex items-center gap-3"><img src={selectedTrack.artwork_url||""} alt="" className="h-12 w-12 rounded-md object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{selectedTrack.title}</p><p className="truncate text-xs text-muted-foreground">{selectedTrack.artist}</p></div><Button type="button" size="sm" variant="ghost" onClick={()=>setSelectedTrack(null)}>Remover</Button></div><iframe title={"Pré-escuta de "+selectedTrack.title} width="100%" height="120" scrolling="no" allow="autoplay" src={"https://w.soundcloud.com/player/?url="+encodeURIComponent(selectedTrack.permalink_url)+"&color=%230066cc&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"}/><p className="text-[11px] text-muted-foreground">A reprodução é fornecida pelo leitor oficial do SoundCloud. A disponibilidade depende das permissões do artista e da região.</p></div>}
-      </div>}
+      {file && <StoryMusicSelector tracks={musicTracks} selectedTrack={selectedTrack} query={musicQuery} searching={searchingMusic} onQuery={setMusicQuery} onSearch={searchTracks} onSelect={setSelectedTrack} audioFile={music} audioUrl={musicPreview} onAudio={setMusic} start={musicStart} end={musicEnd} duration={musicDuration} onSegment={(start,end)=>{setMusicStart(start);setMusicEnd(end);}} onDuration={setMusicDuration} volume={musicVolume} onVolume={setMusicVolume}/>}
       <div className="grid gap-2 rounded-lg border border-dashed p-3"><div className="flex items-center gap-2 text-sm font-medium"><Mic size={17}/> Gravar a tua própria voz</div><div className="flex items-center gap-3">{voiceRecording?<><RecordingVisualizer stream={voiceStream}/><span className="min-w-12 text-xs font-semibold tabular-nums">{Math.floor(voiceSeconds/60).toString().padStart(2,"0")}:{(voiceSeconds%60).toString().padStart(2,"0")}</span><Button type="button" size="sm" variant="destructive" onClick={stopVoiceRecording}><Square size={14}/> Terminar</Button></>:<Button type="button" size="sm" variant="outline" onClick={()=>void startVoiceRecording()} disabled={busy}><Mic size={15}/> Gravar voz</Button>}</div><p className="text-[11px] text-muted-foreground">A gravação será anexada ao Story como faixa de áudio. Podes ouvir antes de publicar.</p></div>
-      <div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">Ou envia um ficheiro de áudio teu</span><Button type="button" variant="ghost" size="sm" asChild><label className="cursor-pointer">Escolher ficheiro<input aria-label="Ficheiro de música próprio" type="file" className="sr-only" accept={storyMusicTypes.join(",")} onChange={event=>choose(event,true)}/></label></Button></div>
-    </div>
-      {music && <div className="min-w-0"><div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-sm">{music.name}</span><Button type="button" variant="ghost" size="icon" aria-label="Remover música" onClick={() => setMusic(null)}><X size={16}/></Button></div><audio src={musicPreview} controls className="h-10 w-full"/></div>}
       <p className="text-xs text-muted-foreground">Foto e música até 15 MB · vídeo até 100 MB</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={!file || busy}>{busy ? "A publicar…" : "Partilhar Story"}</Button>
