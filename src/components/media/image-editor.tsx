@@ -24,7 +24,8 @@ export function ImageEditor({file,onCancel,onSave}:{file:File;onCancel:()=>void;
    const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(sw*scale));canvas.height=Math.max(1,Math.round(sh*scale));
    const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Editor indisponível.");
    ctx.filter=filters[filter];ctx.drawImage(image,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
-   const outputType=file.type==="image/png"?"image/png":"image/jpeg";\n   const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,outputType,.82));
+   const outputType=file.type==="image/png"?"image/png":"image/jpeg";
+   const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,outputType,.82));
    if(!blob)throw new Error("Não foi possível exportar a fotografia.");
    onSave(new File([blob],file.name.replace(/\.[^.]+$/,"-editada."+(blob.type==="image/png"?"png":"jpg")),{type:blob.type}));
   }catch{setBusy(false);return;}
