@@ -227,7 +227,9 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
         uploaded.push(path); return path;
       }
       const storagePath = await upload(file); const musicPath = music ? await upload(music) : null;
-      const result = await supabase.from("stories").insert({user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: musicPath, music_url: selectedTrack?.permalink_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : (music ? music.name.slice(0, 160) : null), music_start:music ? musicStart : 0, music_end:music ? musicEnd : 15, music_volume:music ? musicVolume/100 : 1}).select("id").single();
+      const storyData = {user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: musicPath, music_url: selectedTrack?.permalink_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : (music ? music.name.slice(0, 160) : null), music_start:music ? musicStart : 0, music_end:music ? musicEnd : 15, music_volume:music ? musicVolume/100 : 1};
+      let result = await supabase.from("stories").insert(storyData).select("id").single();
+      if(result.error && /music_volume|column.*does not exist|schema cache/i.test(result.error.message)){const {music_volume: _legacyVolume, ...legacyStoryData}=storyData;result=await supabase.from("stories").insert(legacyStoryData).select("id").single();}
       if (result.error) throw new Error("Não foi possível publicar o Story. Tenta novamente.");
       inserted = true; setFile(null); setMusic(null); setSelectedTrack(null); setMusicTracks([]); setCaption(""); onPublished();
     } catch (issue) {
