@@ -546,3 +546,62 @@ pre, code, p, h1, h2, h3, label, span { overflow-wrap: anywhere; }
   .chat-page .chat-conversation header,
   .chat-page .chat-composer { flex-shrink: 0; }
 }
+
+
+/* ÁGAPE chat: fixed viewport, isolated vertical scrolling and stable mobile fields. */
+.chat-page { min-width:0; width:100%; max-width:100%; }
+.chat-layout { min-width:0; width:100%; height:min(72dvh,760px); min-height:560px; }
+.chat-layout > aside, .chat-conversation { min-width:0; min-height:0; }
+.chat-conversation { height:100%; overflow:hidden; }
+.chat-message-list { min-width:0; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; overflow-x:hidden; overflow-y:auto; }
+.chat-message-list > * { min-width:0; max-width:100%; }
+.chat-message-list img, .chat-message-list video, .chat-message-list audio { max-width:100%; }
+.chat-composer { min-width:0; }
+.chat-textarea { overflow-x:hidden; overflow-y:auto; overflow-wrap:anywhere; }
+.chat-input > * { min-width:0; }
+@media (max-width:767px) {
+  .chat-page:not(.chat-page-active) { padding-bottom:24px; }
+  .chat-page:not(.chat-page-active) .chat-layout { height:auto; min-height:0; }
+  .chat-page:not(.chat-page-active) .chat-layout > aside > div:last-child { max-height:58dvh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .chat-page-active {
+    position:fixed;
+    inset:0;
+    z-index:80;
+    display:flex;
+    flex-direction:column;
+    width:100%;
+    max-width:none;
+    height:100dvh;
+    min-height:0;
+    margin:0;
+    padding:0 0 env(safe-area-inset-bottom) !important;
+    overflow:hidden;
+    background:var(--background);
+    overscroll-behavior:none;
+  }
+  .chat-page-active .chat-layout {
+    display:flex;
+    flex:1 1 auto;
+    width:100%;
+    height:100%;
+    min-height:0;
+    max-height:100%;
+    border:0;
+    border-radius:0;
+    overflow:hidden;
+  }
+  .chat-page-active .chat-conversation {
+    display:flex;
+    flex:1 1 auto;
+    width:100%;
+    height:100%;
+    min-height:0;
+    max-height:100%;
+    overflow:hidden;
+  }
+  .chat-page-active .chat-conversation > header { flex:0 0 auto; min-height:64px; }
+  .chat-page-active .chat-message-list { flex:1 1 0; min-height:0; }
+  .chat-page-active .chat-composer { flex:0 0 auto; padding-bottom:max(10px,env(safe-area-inset-bottom)); }
+  .chat-page-active .chat-textarea { max-height:96px; }
+  .chat-page-active .chat-global-error { flex:0 0 auto; }
+}
