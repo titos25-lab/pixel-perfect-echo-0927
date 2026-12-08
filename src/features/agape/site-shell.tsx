@@ -11,7 +11,7 @@ function useUnreadNotifications(userId?: string) {
     if (!userId) { setCount(0); return; }
     let alive = true;
     const refresh = async () => {
-      const { count, error } = await (supabase.from("notifications" as any) as any).select("id", { count: "exact", head: true }).eq("recipient_id", userId).eq("is_read", false);
+      const { count, error } = await (supabase.from("notifications" as any) as any).select("id", { count: "exact", head: true }).eq("recipient_id", userId).eq("is_read", false).neq("kind", "message");
       if (alive && !error) setCount(count ?? 0);
     };
     void refresh();
@@ -108,7 +108,7 @@ export function BottomNavigation() {
       const active = pathname === item.to || pathname.startsWith(item.to + "/");
       const Icon = item.icon;
       return <Link key={item.label} to={item.to} {...(item.primary ? {hash: "composer"} : {})} aria-label={item.label} aria-current={active && !item.primary ? "page" : undefined} className={"agape-bottom-item " + (item.primary ? "is-publish" : active ? "is-active" : "")}>
-        <span className="agape-bottom-icon"><Icon size={item.primary ? 23 : 21} strokeWidth={active ? 2.5 : 1.8} />{item.label === "Chat" && unreadMessages > 0 && <span className="absolute -right-2 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">{unreadMessages > 9 ? "9+" : unreadMessages}</span>}</span><span>{item.label}</span>
+        <span className="agape-bottom-icon relative"><Icon size={item.primary ? 23 : 21} strokeWidth={active ? 2.5 : 1.8} />{item.label === "Chat" && unreadMessages > 0 && <span className="absolute -right-2 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">{unreadMessages > 9 ? "9+" : unreadMessages}</span>}</span><span>{item.label}</span>
       </Link>;
     })}
   </nav>;
