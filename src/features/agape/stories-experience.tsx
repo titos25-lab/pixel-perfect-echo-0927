@@ -1,8 +1,7 @@
 import {useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent} from "react";
 import {Link} from "@tanstack/react-router";
-import {Camera, ChevronLeft, ChevronRight, Music2, Pause, Play, Plus, RefreshCw, Trash2, X, Mic, Square} from "lucide-react";
+import {Camera, ChevronLeft, ChevronRight, Music2, Pause, Play, Plus, RefreshCw, Trash2, X} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {RecordingVisualizer} from "@/components/media/recording-visualizer";
 import {ImageEditor} from "@/components/media/image-editor";
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
 import {supabase} from "@/integrations/supabase/client";
@@ -167,54 +166,24 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   const {user} = useAuth();
   const [file, setFile] = useState<File | null>(null);
   const [editingFile,setEditingFile]=useState<File|null>(null);
-  const [music, setMusic] = useState<File | null>(null);
-  const [voiceRecording,setVoiceRecording]=useState(false);
-  const [voiceSeconds,setVoiceSeconds]=useState(0);
-  const [voiceStream,setVoiceStream]=useState<MediaStream|null>(null);
-  const voiceRecorder=useRef<MediaRecorder|null>(null);
-  const voiceChunks=useRef<Blob[]>([]);
-  const voiceStarted=useRef(0);
   const [musicQuery,setMusicQuery]=useState("");
   const [musicTracks,setMusicTracks]=useState<Array<{id:string;title:string;artist:string;preview_url:string;artwork_url:string|null;duration:number;access:string}>>([]);
   const [selectedTrack,setSelectedTrack]=useState<MusicTrack|null>(null);
-  const [musicStart,setMusicStart]=useState(0); const [musicEnd,setMusicEnd]=useState(15); const [musicDuration,setMusicDuration]=useState(0); const [musicVolume,setMusicVolume]=useState(75);
   const [searchingMusic,setSearchingMusic]=useState(false);
   const musicCache=useRef(new Map<string,MusicTrack[]>());
   const musicRequest=useRef(0);
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const preview = usePreview(file); const musicPreview = usePreview(music);
+  const preview = usePreview(file);
   useEffect(()=>{if(!file)return;setMusicQuery(file.type.startsWith("video/")?"trending gospel":"gospel worship");setMusicTracks([]);},[file]);
   async function searchTracks(term:string){const query=term.trim();if(!query)return;const key=query.toLowerCase();const request=++musicRequest.current;const cached=musicCache.current.get(key);if(cached){setMusicTracks(cached);setSearchingMusic(false);setError("");return;}setSearchingMusic(true);setError("");try{const endpoint=(country:string)=>"https://itunes.apple.com/search?term="+encodeURIComponent(query)+"&entity=song&limit=25&country="+country;let response=await fetch(endpoint("MZ"));if(!response.ok)throw new Error("Pesquisa de músicas indisponível. Tenta novamente.");let data=await response.json() as {results?:Array<{trackId:number;trackName:string;artistName:string;previewUrl?:string;artworkUrl100?:string;trackTimeMillis?:number}>};if(!(data.results??[]).some(track=>track.previewUrl)){response=await fetch(endpoint("US"));if(!response.ok)throw new Error("Pesquisa de músicas indisponível. Tenta novamente.");data=await response.json() as typeof data;}const tracks=(data.results??[]).filter((track):track is typeof track & {previewUrl:string}=>typeof track.previewUrl==="string").map(track=>({id:String(track.trackId),title:track.trackName,artist:track.artistName,preview_url:track.previewUrl,artwork_url:track.artworkUrl100??null,duration:track.trackTimeMillis??30000,access:"preview"}));musicCache.current.set(key,tracks);if(request===musicRequest.current)setMusicTracks(tracks);}catch(issue){if(request===musicRequest.current){setMusicTracks([]);setError(issue instanceof Error?issue.message:"Não foi possível pesquisar músicas.");}}finally{if(request===musicRequest.current)setSearchingMusic(false);}}
-  async function startVoiceRecording(){
-    if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setError("Este navegador não suporta gravação de voz.");return;}
-    try{
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-      const preferred=["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(type=>MediaRecorder.isTypeSupported(type));
-      const recorder=preferred?new MediaRecorder(stream,{mimeType:preferred}):new MediaRecorder(stream);
-      voiceChunks.current=[];voiceStarted.current=Date.now();setVoiceSeconds(0);setVoiceStream(stream);voiceRecorder.current=recorder;
-      recorder.ondataavailable=event=>{if(event.data.size)voiceChunks.current.push(event.data);};
-      recorder.onerror=()=>{stream.getTracks().forEach(track=>track.stop());setVoiceStream(null);setVoiceRecording(false);setError("A gravação de voz falhou. Tenta novamente.");};
-      recorder.onstop=()=>{
-        const mime=recorder.mimeType||"audio/webm";const extension=mime.includes("mp4")?"m4a":"webm";
-        const recorded=new File(voiceChunks.current,"agape-voz-"+Date.now()+"."+extension,{type:mime});
-        const issue=storyFileError(recorded,true);
-        if(issue)setError(issue);else{setMusic(recorded);setSelectedTrack(null);setError("");}
-        stream.getTracks().forEach(track=>track.stop());setVoiceStream(null);setVoiceRecording(false);voiceRecorder.current=null;
-      };
-      recorder.start(250);setVoiceRecording(true);setError("");
-    }catch{setError("Não foi possível aceder ao microfone. Autoriza o acesso nas definições do navegador.");}
-  }
-  function stopVoiceRecording(){if(voiceRecorder.current&&voiceRecorder.current.state!=="inactive")voiceRecorder.current.stop();}
-  useEffect(()=>{if(!voiceRecording)return;const timer=window.setInterval(()=>setVoiceSeconds(Math.floor((Date.now()-voiceStarted.current)/1000)),250);return()=>window.clearInterval(timer);},[voiceRecording]);
-  useEffect(()=>()=>{const recorder=voiceRecorder.current;if(recorder){recorder.onstop=null;if(recorder.state!=="inactive")recorder.stop();}voiceStream?.getTracks().forEach(track=>track.stop());},[voiceStream]);
-  function choose(event: ChangeEvent<HTMLInputElement>, isMusic = false) {
+  function choose(event: ChangeEvent<HTMLInputElement>) {
     const chosen = event.target.files?.[0]; event.target.value = "";
     if (!chosen) return;
-    const issue = storyFileError(chosen, isMusic);
+    const issue = storyFileError(chosen);
     if (issue) {setError(issue); return;}
-    setError(""); if (isMusic) {setMusic(chosen);setSelectedTrack(null);} else if(chosen.type.startsWith("image/")){setEditingFile(chosen);}else{setFile(chosen);setSelectedTrack(null);setMusic(null);}
+    setError(""); if (chosen.type.startsWith("image/")){setEditingFile(chosen);}else{setFile(chosen);setSelectedTrack(null);}
   }
   async function publish(event: FormEvent) {
     event.preventDefault(); if (!user || !file || busy) return;
@@ -225,15 +194,15 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
         if (!user) throw new Error("Inicia sessão para publicar.");
         const path = user.id + "/" + crypto.randomUUID();
         const result = await supabase.storage.from(storyBucket).upload(path, chosen, {contentType: chosen.type, upsert: false});
-        if (result.error) throw new Error("Não foi possível enviar o ficheiro. Tenta novamente.");
+        if (result.error) throw new Error("Falha no envio do ficheiro: " + result.error.message);
         uploaded.push(path); return path;
       }
-      const [storagePath,musicPath] = await Promise.all([upload(file),music ? upload(music) : Promise.resolve(null)]);
-      const storyData = {user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: musicPath, music_url: selectedTrack?.preview_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : (music ? music.name.slice(0, 160) : null), music_start:music ? musicStart : 0, music_end:music ? musicEnd : 15, music_volume:music ? musicVolume/100 : 1} as const;
+      const storagePath = await upload(file);
+      const storyData = {user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: null, music_url: selectedTrack?.preview_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : null, music_start:0, music_end:15, music_volume:0.75} as const;
       let result = await supabase.from("stories").insert(storyData).select("id").single();
-      if(result.error && /music_volume|column.*does not exist|schema cache/i.test(result.error.message)){const {music_volume: _legacyVolume, ...legacyStoryData}=storyData;result=await supabase.from("stories").insert(legacyStoryData).select("id").single();}
-      if (result.error) throw new Error("Não foi possível publicar o Story. Tenta novamente.");
-      inserted = true; setFile(null); setMusic(null); setSelectedTrack(null); setMusicTracks([]); setCaption(""); onPublished();
+      if(result.error && /music_|column.*does not exist|schema cache/i.test(result.error.message)){const {music_path: _musicPath, music_url: _musicUrl, music_name: _musicName, music_start: _musicStart, music_end: _musicEnd, music_volume: _musicVolume, ...legacyStoryData}=storyData;result=await supabase.from("stories").insert(legacyStoryData).select("id").single();}
+      if (result.error) throw new Error("Falha ao guardar o Story: " + result.error.message);
+      inserted = true; setFile(null); setSelectedTrack(null); setMusicTracks([]); setCaption(""); onPublished();
     } catch (issue) {
       if (!inserted && uploaded.length) await supabase.storage.from(storyBucket).remove(uploaded);
       setError(issue instanceof Error ? issue.message : "Não foi possível publicar o Story.");
@@ -241,12 +210,11 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   }
   return <Dialog open={open && !editingFile} onOpenChange={value => {if (!value && !busy) onClose();}}><DialogContent className="story-composer-dialog max-h-[90dvh] w-[calc(100%-24px)] overflow-y-auto rounded-lg">
     <DialogTitle>Criar Story</DialogTitle><DialogDescription>Disponível durante 24 horas.</DialogDescription>
-    {editingFile&&<ImageEditor file={editingFile} onCancel={()=>setEditingFile(null)} onSave={edited=>{setFile(edited);setEditingFile(null);setSelectedTrack(null);setMusic(null);}}/>}<form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
-      {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(music)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}
-      <Button type="button" variant="outline" asChild><label className="cursor-pointer"><Camera size={18}/>{file ? "Trocar fotografia ou vídeo" : "Fotografia ou vídeo"}<input aria-label="Fotografia ou vídeo do Story" className="sr-only" type="file" accept={[...storyImageTypes, ...storyVideoTypes].join(",")} onChange={event => choose(event)}/></label></Button>
+    {editingFile&&<ImageEditor file={editingFile} onCancel={()=>setEditingFile(null)} onSave={edited=>{setFile(edited);setEditingFile(null);setSelectedTrack(null);}}/>}<form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
+      {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(selectedTrack)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}
+      <Button type="button" variant="outline" asChild><label className="cursor-pointer"><Camera size={18}/>{file ? "Escolher outro ficheiro da galeria" : "Escolher da galeria"}<input aria-label="Escolher fotografia ou vídeo da galeria" className="sr-only" type="file" accept={[...storyImageTypes, ...storyVideoTypes].join(",")} onChange={event => choose(event)}/></label></Button>
       <textarea aria-label="Legenda do Story" placeholder="Adiciona uma legenda…" value={caption} onChange={event => setCaption(event.target.value)} maxLength={500} rows={2} className="w-full rounded-md border bg-background p-3 text-sm"/>
-      {file && <StoryMusicSelector tracks={musicTracks} selectedTrack={selectedTrack} query={musicQuery} searching={searchingMusic} onQuery={setMusicQuery} onSearch={searchTracks} onSelect={setSelectedTrack} audioFile={music} audioUrl={musicPreview} onAudio={setMusic} start={musicStart} end={musicEnd} duration={musicDuration} onSegment={(start,end)=>{setMusicStart(start);setMusicEnd(end);}} onDuration={setMusicDuration} volume={musicVolume} onVolume={setMusicVolume}/>}
-      <div className="grid gap-2 rounded-lg border border-dashed p-3"><div className="flex items-center gap-2 text-sm font-medium"><Mic size={17}/> Gravar a tua própria voz</div><div className="flex items-center gap-3">{voiceRecording?<><RecordingVisualizer stream={voiceStream}/><span className="min-w-12 text-xs font-semibold tabular-nums">{Math.floor(voiceSeconds/60).toString().padStart(2,"0")}:{(voiceSeconds%60).toString().padStart(2,"0")}</span><Button type="button" size="sm" variant="destructive" onClick={stopVoiceRecording}><Square size={14}/> Terminar</Button></>:<Button type="button" size="sm" variant="outline" onClick={()=>void startVoiceRecording()} disabled={busy}><Mic size={15}/> Gravar voz</Button>}</div><p className="text-[11px] text-muted-foreground">A gravação será anexada ao Story como faixa de áudio. Podes ouvir antes de publicar.</p></div>
+      {file && <StoryMusicSelector tracks={musicTracks} selectedTrack={selectedTrack} query={musicQuery} searching={searchingMusic} onQuery={setMusicQuery} onSearch={searchTracks} onSelect={setSelectedTrack}/>}
       <p className="text-xs text-muted-foreground">Foto e música até 15 MB · vídeo até 100 MB</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={!file || busy}>{busy ? "A publicar…" : "Partilhar Story"}</Button>
