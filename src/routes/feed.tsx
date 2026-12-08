@@ -61,9 +61,9 @@ function Feed(){
    if(likeResult.error)console.warn("[Ágape Feed] Gostos indisponíveis:",likeResult.error.message);
    if(reactionResult.error)console.warn("[Ágape Feed] Reacções indisponíveis:",reactionResult.error.message);
    (commentResult.data??[]).forEach(c=>{grouped[c.post_id]=[...(grouped[c.post_id]??[]),c];});
-   (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;if(x.user_id===user?.id)own.push(x.post_id);});
+   (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;reactionsByPost[x.post_id]=[...(reactionsByPost[x.post_id]??[]),{user_id:x.user_id,reaction:"like"}];if(x.user_id===user?.id)own.push(x.post_id);});
    (reactionResult.data??[]).forEach(x=>{const counts=reactionCount[x.post_id]??{};counts[x.reaction]=(counts[x.reaction]??0)+1;reactionCount[x.post_id]=counts;reactionsByPost[x.post_id]=[...(reactionsByPost[x.post_id]??[]),{user_id:x.user_id,reaction:x.reaction}];if(x.user_id===user?.id)ownReactions[x.post_id]=x.reaction;});
-   const authorIds=[...new Set([...list.map(p=>p.author_id),...(commentResult.data??[]).map(c=>c.author_id),...(reactionResult.data??[]).map(r=>r.user_id)])];
+   const authorIds=[...new Set([...list.map(p=>p.author_id),...(commentResult.data??[]).map(c=>c.author_id),...(reactionResult.data??[]).map(r=>r.user_id),...(likeResult.data??[]).map(r=>r.user_id)])];
    const memberResult=await supabase.from("member_profiles").select("user_id,display_name,denomination,photo_path").in("user_id",authorIds);
    if(memberResult.error)console.warn("[Ágape Feed] Perfis dos autores indisponíveis:",memberResult.error.message);
    (memberResult.data??[]).forEach(p=>{people[p.user_id]=p;});
