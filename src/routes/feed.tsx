@@ -50,14 +50,12 @@ function Feed(){
   const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const reactionsByPost:Record<string,{user_id:string;reaction:string}[]>={};const people:Record<string,Member>={};
   if(list.length){
    const ids=list.map(p=>p.id);
-   const [commentResult,likeResult,reactionResult]=await Promise.all([
+   const [commentResult,likeResult]=await Promise.all([
     supabase.from("post_comments").select("*").in("post_id",ids).order("created_at"),
     supabase.from("post_likes").select("post_id,user_id").in("post_id",ids),
-    Promise.resolve({data:[],error:null})
    ]);
    if(commentResult.error)console.warn("[Ágape Feed] Comentários indisponíveis:",commentResult.error.message);
    if(likeResult.error)console.warn("[Ágape Feed] Gostos indisponíveis:",likeResult.error.message);
-   if(reactionResult.error)console.warn("[Ágape Feed] Reacções indisponíveis:",reactionResult.error.message);
    (commentResult.data??[]).forEach(c=>{grouped[c.post_id]=[...(grouped[c.post_id]??[]),c];});
    (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;reactionsByPost[x.post_id]=[...(reactionsByPost[x.post_id]??[]),{user_id:x.user_id,reaction:"like"}];if(x.user_id===user?.id)own.push(x.post_id);});
    const authorIds=[...new Set([...list.map(p=>p.author_id),...(commentResult.data??[]).map(c=>c.author_id),...(likeResult.data??[]).map(r=>r.user_id)])];
