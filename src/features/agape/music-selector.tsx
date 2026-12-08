@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState,type ChangeEvent} from "react";
-import {Music2,Search,Play,Pause,Check,Heart,TrendingUp,Sparkles,AudioLines,X} from "lucide-react";
+import {useState} from "react";
+import {Music2,Search,Check,Heart,TrendingUp,Sparkles,AudioLines} from "lucide-react";
 import {Button} from "@/components/ui/button";
 
 export type MusicTrack={id:string;title:string;artist:string;preview_url:string;artwork_url:string|null;duration:number;access:string};
@@ -7,11 +7,7 @@ type Props={tracks:MusicTrack[];selectedTrack:MusicTrack|null;query:string;searc
 const categories=[{label:"Em alta",term:"trending gospel",icon:TrendingUp},{label:"Favoritas",term:"worship gospel",icon:Heart},{label:"Tendências",term:"viral amapiano",icon:Sparkles},{label:"Mood",term:"chill acoustic",icon:AudioLines}];
 const stamp=(n:number)=>{const s=Math.max(0,Math.floor(n));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
 export function StoryMusicSelector(p:Props){
- const audio=useRef<HTMLAudioElement>(null);const [playing,setPlaying]=useState(false);const [tab,setTab]=useState("Em alta");
- useEffect(()=>{setPlaying(false);if(audio.current)audio.current.pause();},[p.audioUrl,p.selectedTrack?.id]);
- useEffect(()=>{if(audio.current)audio.current.volume=p.volume/100;},[p.volume]);
- function chooseAudio(e:ChangeEvent<HTMLInputElement>){const file=e.target.files?.[0]??null;e.target.value="";p.onAudio(file);if(file)p.onSelect(null);}
- async function preview(){if(!audio.current)return;if(playing){audio.current.pause();setPlaying(false);}else{try{await audio.current.play();setPlaying(true);}catch{setPlaying(false);}}}
+ const [tab,setTab]=useState("Em alta");
  const setStart=(v:number)=>p.onSegment(Math.min(v,Math.max(0,p.end-1)),p.end);
  const setEnd=(v:number)=>p.onSegment(p.start,Math.max(v,p.start+1));
  return <section className="agape-music-sheet" aria-label="Seleccionar música">
