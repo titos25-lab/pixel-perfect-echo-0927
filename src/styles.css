@@ -494,3 +494,55 @@ h1,h2,h3,.agape-brand { letter-spacing:0; }
   object-fit: contain !important;
   object-position: center center !important;
 }
+
+/* Mobile stability: keep the document fixed to the viewport width and stop accidental sideways drift. */
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+html { scroll-behavior: auto !important; }
+body { position: relative; }
+img, video, iframe, canvas, svg { max-width: 100%; }
+button, a, input, select, textarea { min-width: 0; }
+input, select, textarea { max-width: 100%; }
+pre, code, p, h1, h2, h3, label, span { overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  /* iOS Safari zooms the page when a form field is smaller than 16px. */
+  input, select, textarea { font-size: 16px !important; }
+  .chat-page, .chat-layout, .chat-conversation { min-width: 0; max-width: 100vw; }
+  .chat-page { overscroll-behavior-x: none; }
+  .chat-page .chat-layout { width: 100%; }
+  .chat-page .chat-message-list {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: auto;
+  }
+  .chat-page .chat-input {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    width: 100%;
+    gap: 5px;
+  }
+  .chat-page .chat-textarea {
+    order: -1;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px !important;
+  }
+  .chat-page .chat-input > button:last-child { margin-left: auto; }
+  .chat-page .chat-composer { width: 100%; min-width: 0; }
+  .chat-page .chat-composer > * { min-width: 0; }
+  .chat-page .chat-conversation header,
+  .chat-page .chat-composer { flex-shrink: 0; }
+}
