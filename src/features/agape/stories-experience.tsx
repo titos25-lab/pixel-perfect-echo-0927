@@ -4,7 +4,8 @@ import {Camera, ChevronLeft, ChevronRight, Music2, Pause, Play, Plus, RefreshCw,
 import {Button} from "@/components/ui/button";
 import {RecordingVisualizer} from "@/components/media/recording-visualizer";
 import {ImageEditor} from "@/components/media/image-editor";
-import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
+import {Dialog, DialogTitle, DialogDescription} from "@/components/ui/dialog";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
 import {activeStories, storyBucket, storyFileError, storyImageTypes, storyVideoTypes, type Story} from "./stories-data";
@@ -124,14 +125,18 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
     {notice && <p role="status" className="mt-3 text-sm text-positive">{notice}</p>}
     <StoryComposer open={creating} onClose={() => setCreating(false)} onPublished={() => {setCreating(false); setNotice("Story publicado. Disponível durante 24 horas."); void load();}}/>
     <Dialog open={Boolean(current)} onOpenChange={open => {if (!open) setSelected(null);}}>
-      <DialogContent className="story-dialog" aria-describedby={undefined}>
-        {current && <>
-          <DialogTitle className="sr-only">Story de {current.name}</DialogTitle>
-          <StoryPlayback key={current.id} story={current} onNext={() => navigate(1)} onPrevious={() => navigate(-1)}>
-            {current.user_id === user?.id && <Button variant="ghost" size="icon" aria-label="Eliminar Story" disabled={deleting} onClick={() => void remove()}><Trash2 size={17}/></Button>}
-          </StoryPlayback>
-        </>}
-      </DialogContent>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="story-dialog-overlay"/>
+        <DialogPrimitive.Content className="story-dialog" aria-describedby={undefined}>
+          {current && <>
+            <DialogTitle className="sr-only">Story de {current.name}</DialogTitle>
+            <StoryPlayback key={current.id} story={current} onNext={() => navigate(1)} onPrevious={() => navigate(-1)}>
+              {current.user_id === user?.id && <Button variant="ghost" size="icon" aria-label="Eliminar Story" disabled={deleting} onClick={() => void remove()}><Trash2 size={17}/></Button>}
+            </StoryPlayback>
+          </>}
+          <DialogPrimitive.Close className="story-dialog-close" aria-label="Fechar Story"><X size={20}/></DialogPrimitive.Close>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
     </Dialog>
   </section>;
 }
