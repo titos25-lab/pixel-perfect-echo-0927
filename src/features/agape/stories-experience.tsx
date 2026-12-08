@@ -169,7 +169,6 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   const [musicQuery,setMusicQuery]=useState("");
   const [musicTracks,setMusicTracks]=useState<Array<{id:string;title:string;artist:string;preview_url:string;artwork_url:string|null;duration:number;access:string}>>([]);
   const [selectedTrack,setSelectedTrack]=useState<MusicTrack|null>(null);
-  const [musicStart,setMusicStart]=useState(0); const [musicEnd,setMusicEnd]=useState(15); const [musicDuration,setMusicDuration]=useState(0); const [musicVolume,setMusicVolume]=useState(75);
   const [searchingMusic,setSearchingMusic]=useState(false);
   const musicCache=useRef(new Map<string,MusicTrack[]>());
   const musicRequest=useRef(0);
@@ -199,7 +198,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
         uploaded.push(path); return path;
       }
       const storagePath = await upload(file);
-      const storyData = {user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: null, music_url: selectedTrack?.preview_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : null, music_start:0, music_end:15, music_volume:musicVolume/100} as const;
+      const storyData = {user_id: user.id, storage_path: storagePath, media_type: file.type.startsWith("video/") ? "video" : "image", caption: caption.trim(), music_path: null, music_url: selectedTrack?.preview_url ?? null, music_name: selectedTrack ? (selectedTrack.title+" — "+selectedTrack.artist).slice(0,160) : null, music_start:0, music_end:15, music_volume:0.75} as const;
       let result = await supabase.from("stories").insert(storyData).select("id").single();
       if(result.error && /music_|column.*does not exist|schema cache/i.test(result.error.message)){const {music_path: _musicPath, music_url: _musicUrl, music_name: _musicName, music_start: _musicStart, music_end: _musicEnd, music_volume: _musicVolume, ...legacyStoryData}=storyData;result=await supabase.from("stories").insert(legacyStoryData).select("id").single();}
       if (result.error) throw new Error("Falha ao guardar o Story: " + result.error.message);
@@ -215,7 +214,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
       {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(selectedTrack)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}
       <Button type="button" variant="outline" asChild><label className="cursor-pointer"><Camera size={18}/>{file ? "Escolher outro ficheiro da galeria" : "Escolher da galeria"}<input aria-label="Escolher fotografia ou vídeo da galeria" className="sr-only" type="file" accept={[...storyImageTypes, ...storyVideoTypes].join(",")} onChange={event => choose(event)}/></label></Button>
       <textarea aria-label="Legenda do Story" placeholder="Adiciona uma legenda…" value={caption} onChange={event => setCaption(event.target.value)} maxLength={500} rows={2} className="w-full rounded-md border bg-background p-3 text-sm"/>
-      {file && <StoryMusicSelector tracks={musicTracks} selectedTrack={selectedTrack} query={musicQuery} searching={searchingMusic} onQuery={setMusicQuery} onSearch={searchTracks} onSelect={setSelectedTrack} audioFile={null} audioUrl="" onAudio={()=>{}} start={musicStart} end={musicEnd} duration={musicDuration} onSegment={(start,end)=>{setMusicStart(start);setMusicEnd(end);}} onDuration={setMusicDuration} volume={musicVolume} onVolume={setMusicVolume}/>}
+      {file && <StoryMusicSelector tracks={musicTracks} selectedTrack={selectedTrack} query={musicQuery} searching={searchingMusic} onQuery={setMusicQuery} onSearch={searchTracks} onSelect={setSelectedTrack}/>}
       <p className="text-xs text-muted-foreground">Foto e música até 15 MB · vídeo até 100 MB</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={!file || busy}>{busy ? "A publicar…" : "Partilhar Story"}</Button>
