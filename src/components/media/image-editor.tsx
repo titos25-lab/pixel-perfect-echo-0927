@@ -18,13 +18,13 @@ export function ImageEditor({file,onCancel,onSave}:{file:File;onCancel:()=>void;
    if(sw/sh>ratio)sw=sh*ratio;else sh=sw/ratio;
    sw/=zoom;sh/=zoom;
    const sx=(image.width-sw)/2,sy=(image.height-sh)/2;
-   const maxWidth=aspect==="square"||aspect==="portrait"||aspect==="landscape"?1080:2560;
-   const maxHeight=aspect==="square"?1080:aspect==="portrait"?1350:aspect==="landscape"?566:2560;
+   const maxWidth=1080;
+   const maxHeight=aspect==="square"?1080:aspect==="portrait"?1350:aspect==="landscape"?566:1920;
    const scale=Math.min(1,maxWidth/sw,maxHeight/sh);
    const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(sw*scale));canvas.height=Math.max(1,Math.round(sh*scale));
    const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Editor indisponível.");
    ctx.filter=filters[filter];ctx.drawImage(image,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
-   const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,file.type==="image/png"?"image/png":"image/jpeg",.92));
+   const outputType=file.type==="image/png"?"image/png":"image/jpeg";\n   const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,outputType,.82));
    if(!blob)throw new Error("Não foi possível exportar a fotografia.");
    onSave(new File([blob],file.name.replace(/\.[^.]+$/,"-editada."+(blob.type==="image/png"?"png":"jpg")),{type:blob.type}));
   }catch{setBusy(false);return;}
