@@ -14,8 +14,6 @@ type Post={id:string;author_id:string;body:string;image_url:string|null;created_
 type Member={user_id:string;display_name:string;denomination:string;photo_path:string|null};
 type Comment={id:string;post_id:string;author_id:string;body:string;created_at:string};
 type CouplePost={id:string;couple_label:string;body:string;created_at:string};
-type Reaction={id:string;post_id:string;user_id:string;reaction:"love"|"pray"|"haha"|"wow"|"sad"|"applause"};
-const reactionOptions=[{key:"love",emoji:"❤️",label:"Adoro"},{key:"pray",emoji:"🙏",label:"Amém"},{key:"haha",emoji:"😂",label:"Haha"},{key:"wow",emoji:"😮",label:"Uau"},{key:"sad",emoji:"😢",label:"Triste"},{key:"applause",emoji:"👏",label:"Apoio"}] as const;
 
 function Feed(){
  const composerHash=useRouterState({select:state=>state.location.hash});
@@ -26,7 +24,7 @@ function Feed(){
  const [body,setBody]=useState("");const [photo,setPhoto]=useState<File|null>(null);const [editingPhoto,setEditingPhoto]=useState<File|null>(null);const [preview,setPreview]=useState("");
  const [comments,setComments]=useState<Record<string,Comment[]>>({});const [drafts,setDrafts]=useState<Record<string,string>>({});
  const [editingComment,setEditingComment]=useState<Comment|null>(null);const [editingCommentBody,setEditingCommentBody]=useState("");const [reactionDialogPost,setReactionDialogPost]=useState<string|null>(null);const [postReactions,setPostReactions]=useState<Record<string,{user_id:string;reaction:string}[]>>({});
- const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);const [reactions,setReactions]=useState<Record<string,Record<string,number>>>({});const [myReactions,setMyReactions]=useState<Record<string,string>>({});
+ const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);
  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [loadingMore,setLoadingMore]=useState(false);const [hasMore,setHasMore]=useState(true);const [actionBusy,setActionBusy]=useState("");
  const [composerOpen,setComposerOpen]=useState(false);
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [showEmojis,setShowEmojis]=useState(false);
@@ -49,21 +47,20 @@ function Feed(){
    (signed??[]).forEach((item,index)=>{const path=storagePaths[index];if(item.signedUrl&&path)signedByPath[path]=item.signedUrl;});
   }
   const list:Post[]=storagePosts.map(({post,path})=>({...post,photoUrl:path?(signedByPath[path]??null):post.image_url}));
-  const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const reactionCount:Record<string,Record<string,number>>={};const ownReactions:Record<string,string>={};const reactionsByPost:Record<string,{user_id:string;reaction:string}[]>={};const people:Record<string,Member>={};
+  const grouped:Record<string,Comment[]>={};const count:Record<string,number>={};const own:string[]=[];const reactionsByPost:Record<string,{user_id:string;reaction:string}[]>={};const people:Record<string,Member>={};
   if(list.length){
    const ids=list.map(p=>p.id);
    const [commentResult,likeResult,reactionResult]=await Promise.all([
     supabase.from("post_comments").select("*").in("post_id",ids).order("created_at"),
     supabase.from("post_likes").select("post_id,user_id").in("post_id",ids),
-    supabase.from("post_reactions").select("post_id,user_id,reaction").in("post_id",ids)
+    Promise.resolve({data:[],error:null})
    ]);
    if(commentResult.error)console.warn("[Ágape Feed] Comentários indisponíveis:",commentResult.error.message);
    if(likeResult.error)console.warn("[Ágape Feed] Gostos indisponíveis:",likeResult.error.message);
    if(reactionResult.error)console.warn("[Ágape Feed] Reacções indisponíveis:",reactionResult.error.message);
    (commentResult.data??[]).forEach(c=>{grouped[c.post_id]=[...(grouped[c.post_id]??[]),c];});
    (likeResult.data??[]).forEach(x=>{count[x.post_id]=(count[x.post_id]??0)+1;reactionsByPost[x.post_id]=[...(reactionsByPost[x.post_id]??[]),{user_id:x.user_id,reaction:"like"}];if(x.user_id===user?.id)own.push(x.post_id);});
-   (reactionResult.data??[]).forEach(x=>{const counts=reactionCount[x.post_id]??{};counts[x.reaction]=(counts[x.reaction]??0)+1;reactionCount[x.post_id]=counts;reactionsByPost[x.post_id]=[...(reactionsByPost[x.post_id]??[]),{user_id:x.user_id,reaction:x.reaction}];if(x.user_id===user?.id)ownReactions[x.post_id]=x.reaction;});
-   const authorIds=[...new Set([...list.map(p=>p.author_id),...(commentResult.data??[]).map(c=>c.author_id),...(reactionResult.data??[]).map(r=>r.user_id),...(likeResult.data??[]).map(r=>r.user_id)])];
+   const authorIds=[...new Set([...list.map(p=>p.author_id),...(commentResult.data??[]).map(c=>c.author_id),...(likeResult.data??[]).map(r=>r.user_id)])];
    const memberResult=await supabase.from("member_profiles").select("user_id,display_name,denomination,photo_path").in("user_id",authorIds);
    if(memberResult.error)console.warn("[Ágape Feed] Perfis dos autores indisponíveis:",memberResult.error.message);
    (memberResult.data??[]).forEach(p=>{people[p.user_id]=p;});
@@ -71,7 +68,7 @@ function Feed(){
   setPosts(current=>append?[...current,...list]:list);setCouplePosts(coupleResult.data??[]);
   setComments(current=>append?{...current,...grouped}:grouped);
   setLikes(current=>append?{...current,...count}:count);setLiked(current=>append?[...new Set([...current,...own])]:own);
-  setReactions(current=>append?{...current,...reactionCount}:reactionCount);setMyReactions(current=>append?{...current,...ownReactions}:ownReactions);setPostReactions(current=>append?{...current,...reactionsByPost}:reactionsByPost);setMembers(current=>append?{...current,...people}:people);
+  setPostReactions(current=>append?{...current,...reactionsByPost}:reactionsByPost);setMembers(current=>append?{...current,...people}:people);
  }
  async function refresh(showLoading=true){if(showLoading)setLoading(true);setError("");try{await load(false);}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar o feed.");}finally{if(showLoading)setLoading(false);}}
  async function loadMore(){if(loadingMore||loading||!hasMore)return;setLoadingMore(true);try{await load(true);}catch(err){setError(err instanceof Error?err.message:"Não foi possível carregar mais publicações.");}finally{setLoadingMore(false);}}
@@ -127,34 +124,6 @@ function Feed(){
    setError(err instanceof Error?err.message:"Tenta novamente.");
   }
  }
- async function toggleReaction(postId:string,reaction:string){
-  if(!user||actionBusy)return;
-  const previous=myReactions[postId];
-  const next=previous===reaction?undefined:reaction;
-  setMyReactions(current=>{const copy={...current};if(next)copy[postId]=next;else delete copy[postId];return copy;});
-  setReactions(current=>{
-   const counts={...(current[postId]??{})};
-   if(previous)counts[previous]=Math.max(0,(counts[previous]??0)-1);
-   if(next)counts[next]=(counts[next]??0)+1;
-   return {...current,[postId]:counts};
-  });
-  setError("");
-  try{
-   const result=next
-    ?await supabase.from("post_reactions").upsert({post_id:postId,user_id:user.id,reaction:next},{onConflict:"post_id,user_id"})
-    :await supabase.from("post_reactions").delete().eq("post_id",postId).eq("user_id",user.id);
-   if(result.error)throw new Error("Não foi possível guardar a reacção.");
-  }catch(err){
-   setMyReactions(current=>{const copy={...current};if(previous)copy[postId]=previous;else delete copy[postId];return copy;});
-   setReactions(current=>{
-    const counts={...(current[postId]??{})};
-    if(next)counts[next]=Math.max(0,(counts[next]??0)-1);
-    if(previous)counts[previous]=(counts[previous]??0)+1;
-    return {...current,[postId]:counts};
-   });
-   setError(err instanceof Error?err.message:"Tenta novamente.");
-  }
- }
  async function comment(postId:string){
   const draft=drafts[postId]?.trim();if(!user||!draft||actionBusy)return;setActionBusy(postId);setError("");
   try{const {error}=await supabase.from("post_comments").insert({post_id:postId,author_id:user.id,body:draft});if(error)throw new Error("Não foi possível comentar. Tenta novamente.");setDrafts(old=>({...old,[postId]:""}));await load();}catch(err){setError(err instanceof Error?err.message:"Tenta novamente.");}finally{setActionBusy("");}
@@ -198,7 +167,7 @@ function Feed(){
     <div className="flex items-center gap-3 p-4"><Link to="/membro/$id" params={{id:p.author_id}} aria-label="Ver perfil do autor" className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-positive-soft font-semibold text-positive">{member?.photo_path?<img src={supabase.storage.from("agape-member-photos").getPublicUrl(member.photo_path).data.publicUrl} alt="" className="size-10 object-cover"/>:(member?.display_name??"M").slice(0,1).toUpperCase()}</Link><div className="min-w-0"><p className="break-words text-sm font-semibold">{member?.display_name??"Membro Ágape"}</p><p className="feed-post-meta">{member?.denomination??"Comunidade cristã"} · {new Date(p.created_at).toLocaleString("pt-MZ")}</p></div>{p.author_id===user?.id&&<Button className="ml-auto shrink-0" variant="ghost" size="icon" aria-label="Remover publicação" disabled={Boolean(actionBusy)} onClick={()=>void removePost(p)}><Trash2 size={16}/></Button>}</div>
     {p.photoUrl&&<img src={p.photoUrl} alt="Fotografia da publicação" loading="lazy" className="aspect-auto max-h-[720px] w-full bg-muted object-contain" decoding="async"/>}
     {p.body&&<p className="whitespace-pre-wrap break-words px-4 pt-4 text-sm leading-7">{p.body}</p>}
-    <div className="px-4 pb-4 pt-4"><div className="border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-medium text-muted-foreground">Reage a esta publicação</span><span className="text-xs text-muted-foreground"><button type="button" className="underline decoration-dotted underline-offset-2 hover:text-foreground" onClick={()=>setReactionDialogPost(p.id)}>{Object.values(reactions[p.id]??{}).reduce((a,b)=>a+b,0)} reacções</button> · {comments[p.id]?.length??0} comentários</span></div><div className="mt-2 flex flex-wrap items-center gap-1">{reactionOptions.map(option=><button key={option.key} type="button" title={option.label} aria-label={option.label+", "+(reactions[p.id]?.[option.key]??0)} aria-pressed={myReactions[p.id]===option.key} disabled={Boolean(actionBusy)} onClick={()=>void toggleReaction(p.id,option.key)} className={"inline-flex items-center gap-1 rounded-full px-2.5 py-2 text-sm transition hover:bg-muted disabled:opacity-50 "+(myReactions[p.id]===option.key?"bg-positive-soft ring-1 ring-positive":"bg-muted/40")}><span className="text-lg">{option.emoji}</span><span className="text-xs tabular-nums">{reactions[p.id]?.[option.key]??0}</span></button>)}<Button variant="ghost" size="sm" aria-pressed={liked.includes(p.id)} disabled={Boolean(actionBusy)} onClick={()=>void toggleLike(p.id)} className={liked.includes(p.id)?"ml-auto text-positive":"ml-auto text-muted-foreground"}><Heart size={16} fill={liked.includes(p.id)?"currentColor":"none"}/>{likes[p.id]??0}</Button></div><div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><MessageCircle size={16}/>{comments[p.id]?.length??0} comentários</div></div>
+    <div className="px-4 pb-4 pt-4"><div className="border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-medium text-muted-foreground">Reage a esta publicação</span><span className="text-xs text-muted-foreground"><button type="button" className="underline decoration-dotted underline-offset-2 hover:text-foreground" onClick={()=>setReactionDialogPost(p.id)}>{Object.values(reactions[p.id]??{}).reduce((a,b)=>a+b,0)} reacções</button> · {comments[p.id]?.length??0} comentários</span></div><div className="mt-2 flex items-center gap-2"><Button variant="ghost" size="sm" aria-label={liked.includes(p.id)?"Retirar coração":"Reagir com coração"} aria-pressed={liked.includes(p.id)} disabled={Boolean(actionBusy)} onClick={()=>void toggleLike(p.id)} className={liked.includes(p.id)?"text-rose-600":"text-muted-foreground"}><Heart size={19} fill={liked.includes(p.id)?"currentColor":"none"}/><span>{likes[p.id]??0}</span></Button></div><div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><MessageCircle size={16}/>{comments[p.id]?.length??0} comentários</div></div>
      <div className="mt-3 space-y-2">{(comments[p.id]??[]).map(c=><div key={c.id} className="flex items-start gap-2 rounded-md bg-muted/50 px-3 py-2 text-sm"><div className="min-w-0 flex-1 break-words"><strong>{members[c.author_id]?.display_name??"Membro"}:</strong> {c.body}</div>{(c.author_id===user?.id||p.author_id===user?.id)&&<div className="flex shrink-0 items-center gap-1"><button type="button" className="text-xs font-medium text-primary hover:underline" onClick={()=>{setEditingComment(c);setEditingCommentBody(c.body);}}>Editar</button><button type="button" aria-label="Apagar comentário" className="text-xs font-medium text-destructive hover:underline" disabled={Boolean(actionBusy)} onClick={()=>void removeComment(c,p)}>Apagar</button></div>}</div>)}</div>
      <div className="mt-3 flex gap-2"><input aria-label="Comentário" className="min-w-0 flex-1 rounded-md border bg-background px-3 text-sm" value={drafts[p.id]??""} onChange={e=>setDrafts(old=>({...old,[p.id]:e.target.value}))} maxLength={1500} placeholder="Escreve um comentário…"/><Button size="sm" variant="outline" disabled={Boolean(actionBusy)||!drafts[p.id]?.trim()} onClick={()=>void comment(p.id)}>Comentar</Button></div>
     </div>
@@ -208,7 +177,7 @@ function Feed(){
    {!loading&&posts.length>0&&hasMore&&<div className="flex justify-center py-4"><Button variant="outline" onClick={()=>void loadMore()} disabled={loadingMore}>{loadingMore?"A carregar…":"Carregar mais publicações"}</Button></div>}
    {!loading&&posts.length>0&&!hasMore&&<p className="py-4 text-center text-xs text-muted-foreground">Chegaste ao fim das publicações.</p>}
   </div>
-  <Dialog open={Boolean(reactionDialogPost)} onOpenChange={open=>{if(!open)setReactionDialogPost(null);}}><DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md"><DialogHeader><DialogTitle>Quem reagiu</DialogTitle></DialogHeader><div className="space-y-3">{(reactionDialogPost?postReactions[reactionDialogPost]??[]:[]).map((item,index)=>{const person=members[item.user_id];const option=reactionOptions.find(entry=>entry.key===item.reaction);return <div key={item.user_id+"-"+index} className="flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-positive-soft font-semibold text-positive">{person?.photo_path?<img src={supabase.storage.from("agape-member-photos").getPublicUrl(person.photo_path).data.publicUrl} alt="" className="size-full object-cover"/>:(person?.display_name??"M").slice(0,1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person?.display_name??"Membro Ágape"}</p><p className="text-xs text-muted-foreground">{person?.denomination??"Comunidade cristã"}</p></div><span className="text-xl" title={option?.label}>{option?.emoji??"❤️"}</span></div>;})}{reactionDialogPost&&!(postReactions[reactionDialogPost]?.length)&&<p className="py-6 text-center text-sm text-muted-foreground">Ainda não há reacções nesta publicação.</p>}</div></DialogContent></Dialog>
+  <Dialog open={Boolean(reactionDialogPost)} onOpenChange={open=>{if(!open)setReactionDialogPost(null);}}><DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md"><DialogHeader><DialogTitle>Quem reagiu</DialogTitle></DialogHeader><div className="space-y-3">{(reactionDialogPost?postReactions[reactionDialogPost]??[]:[]).map((item,index)=>{const person=members[item.user_id];return <div key={item.user_id+"-"+index} className="flex items-center gap-3"><div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-positive-soft font-semibold text-positive">{person?.photo_path?<img src={supabase.storage.from("agape-member-photos").getPublicUrl(person.photo_path).data.publicUrl} alt="" className="size-full object-cover"/>:(person?.display_name??"M").slice(0,1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person?.display_name??"Membro Ágape"}</p><p className="text-xs text-muted-foreground">{person?.denomination??"Comunidade cristã"}</p></div><Heart className="text-rose-600" size={19} fill="currentColor"/></div>;})}{reactionDialogPost&&!(postReactions[reactionDialogPost]?.length)&&<p className="py-6 text-center text-sm text-muted-foreground">Ainda não há reacções nesta publicação.</p>}</div></DialogContent></Dialog>
   <Dialog open={Boolean(editingComment)} onOpenChange={open=>{if(!open){setEditingComment(null);setEditingCommentBody("");}}}><DialogContent><DialogHeader><DialogTitle>Editar comentário</DialogTitle></DialogHeader><textarea autoFocus maxLength={1500} value={editingCommentBody} onChange={event=>setEditingCommentBody(event.target.value)} className="min-h-24 w-full rounded-md border bg-background p-3 text-sm"/><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setEditingComment(null)}>Cancelar</Button><Button type="button" disabled={!editingCommentBody.trim()||Boolean(actionBusy)} onClick={()=>void saveComment()}>{actionBusy?"A guardar…":"Guardar alterações"}</Button></div></DialogContent></Dialog>
  </section>;
 }
