@@ -1,6 +1,6 @@
 import {createFileRoute,Link,useRouterState,useNavigate} from "@tanstack/react-router";
 import {useEffect,useState,type FormEvent,type ChangeEvent} from "react";
-import {Heart,MessageCircle,Send,Newspaper,ImagePlus,X,RefreshCw,Trash2,Compass,Plus,Camera} from "lucide-react";
+import {Info,Heart,MessageCircle,Send,Newspaper,ImagePlus,X,RefreshCw,Trash2,Compass,Plus,Camera} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from "@/components/ui/dialog";
 import {ImageEditor} from "@/components/media/image-editor";
@@ -28,6 +28,7 @@ function Feed(){
  const [likes,setLikes]=useState<Record<string,number>>({});const [liked,setLiked]=useState<string[]>([]);
  const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);const [loadingMore,setLoadingMore]=useState(false);const [hasMore,setHasMore]=useState(true);const [actionBusy,setActionBusy]=useState("");
  const [composerOpen,setComposerOpen]=useState(false);
+ const [showBetaNotice,setShowBetaNotice]=useState(true);
  const [error,setError]=useState("");const [notice,setNotice]=useState("");const [showEmojis,setShowEmojis]=useState(false);
  async function load(append=false){
   const offset=append?posts.length:0;
@@ -151,6 +152,7 @@ function Feed(){
  useEffect(()=>{if(!authLoading&&!user)void navigate({to:"/auth",search:{mode:"register"},replace:true});},[authLoading,user?.id,navigate]);
  if(authLoading||!user)return <section className="container mx-auto social-feed px-4 pb-24"><div className="py-16 text-center text-sm text-muted-foreground">A verificar a sessão…</div></section>;
  return <section className="container mx-auto social-feed px-4 pb-24">
+  {showBetaNotice&&<div role="status" aria-live="polite" className="mb-4 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-950 shadow-sm dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100"><Info size={20} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-300"/><div className="min-w-0 flex-1"><p className="text-sm font-semibold">O ÁGAPE é uma aplicação nova e está em fase de testes</p><p className="mt-1 text-sm leading-relaxed text-blue-900/80 dark:text-blue-100/80">Estamos a trabalhar continuamente para identificar e corrigir bugs, melhorar as funcionalidades e oferecer uma experiência cada vez melhor. Obrigado pela paciência e por fazer parte desta fase de crescimento.</p></div><button type="button" aria-label="Fechar aviso" onClick={()=>setShowBetaNotice(false)} className="shrink-0 rounded-md p-1 text-blue-700 transition hover:bg-blue-100 dark:text-blue-200 dark:hover:bg-blue-900"><X size={18}/></button></div>}
   <div className="mb-4 flex items-center justify-between gap-3"><div><h1 className="social-feed-title">Para ti</h1></div><div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to="/descobrir"><Compass size={16}/> Pessoas</Link></Button><Button variant="outline" size="icon" aria-label="Actualizar feed" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={17} className={loading?"animate-spin motion-reduce:animate-none":""}/></Button></div></div>
   <StoriesExperience compact/>
   {editingPhoto&&<ImageEditor file={editingPhoto} onCancel={()=>setEditingPhoto(null)} onSave={edited=>{setPhoto(edited);setEditingPhoto(null);}}/>}<div id="composer" className="scroll-mt-24"><Button variant="outline" className="feed-compose-trigger" onClick={()=>{const next=!composerOpen;setComposerOpen(next);void navigate({to:"/feed",hash:next?"composer":""});}} aria-expanded={composerOpen}><Plus size={19}/> Partilhar um momento <Camera size={19}/></Button></div><form onSubmit={publish} className={"feed-composer scroll-mt-24 "+(!composerOpen?"hidden":"")}>
