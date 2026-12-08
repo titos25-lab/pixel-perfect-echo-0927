@@ -36,34 +36,40 @@ function PrayerWall(){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  async function load(){
-  const [pr,sp,ep,rr,rm]=await Promise.all([
+  // Os pedidos de oração são a área principal e não podem depender das tabelas opcionais.
+  const [pr,sp]=await Promise.all([
    (supabase.from("prayer_requests" as any) as any).select("id,user_id,body,is_answered,created_at").order("created_at",{ascending:false}).limit(100),
-   (supabase.from("prayer_supports" as any) as any).select("prayer_request_id,user_id"),
+   (supabase.from("prayer_supports" as any) as any).select("prayer_request_id,user_id")
+  ]);
+  if(pr.error||sp.error)throw new Error("Não foi possível carregar os pedidos de oração. Tenta actualizar a página.");
+  const list=(pr.data??[]) as Prayer[];const count:Record<string,number>={};const own:string[]=[];
+  (sp.data??[]).forEach((x:any)=>{count[x.prayer_request_id]=(count[x.prayer_request_id]??0)+1;if(x.user_id===user?.id)own.push(x.prayer_request_id);});
+  setItems(list);setCounts(count);setSupported(own);
+  // Palavra que Edifica e salas são complementos: a sua indisponibilidade não bloqueia os pedidos.
+  const [ep,rr,rm]=await Promise.all([
    (supabase.from("edifying_posts" as any) as any).select("id,user_id,kind,body,scripture_reference,created_at").order("created_at",{ascending:false}).limit(100),
    (supabase.from("prayer_rooms" as any) as any).select("id,host_id,title,description,starts_at,status,created_at").order("starts_at",{ascending:true}).limit(50),
    (supabase.from("prayer_room_members" as any) as any).select("room_id,user_id,left_at")
   ]);
-  if(pr.error||sp.error)throw new Error("Não foi possível carregar os pedidos de oração. Confirma as migrações de oração no Supabase.");
-  if(ep.error||rr.error||rm.error)throw new Error("A nova área espiritual ainda não está disponível. Aplica a migração 20261208000700 no Supabase.");
-  const list=(pr.data??[]) as Prayer[];const count:Record<string,number>={};const own:string[]=[];
-  (sp.data??[]).forEach((x:any)=>{count[x.prayer_request_id]=(count[x.prayer_request_id]??0)+1;if(x.user_id===user?.id)own.push(x.prayer_request_id);});
-  const edifying=(ep.data??[]) as Edifying[];const roomList=(rr.data??[]) as Room[];const roomPeople=(rm.data??[]) as RoomMember[];
-  const ids=[...new Set([...list.map(x=>x.user_id),...edifying.map(x=>x.user_id),...roomList.map(x=>x.host_id)])];
+  setPosts(ep.error?[]:(ep.data??[]) as Edifying[]);
+  setRooms(rr.error?[]:(rr.data??[]) as Room[]);
+  setRoomMembers(rm.error?[]:(rm.data??[]) as RoomMember[]);
+  const ids=[...new Set([...list.map(x=>x.user_id),...((ep.error?[]:ep.data??[]).map((x:any)=>x.user_id)),...((rr.error?[]:rr.data??[]).map((x:any)=>x.host_id))])];
   const profileResult=ids.length?await supabase.from("member_profiles").select("user_id,display_name,photo_path").in("user_id",ids):{data:[],error:null};
-  if(profileResult.error)throw new Error("Não foi possível carregar os autores.");
+  if(profileResult.error)throw new Error("Não foi possível carregar os autores dos pedidos.");
   const people:Record<string,Member>={};(profileResult.data??[]).forEach(p=>people[p.user_id]=p as Member);
-  setItems(list);setPosts(edifying);setRooms(roomList);setRoomMembers(roomPeople);setCounts(count);setSupported(own);setMembers(people);
+  setMembers(people);
  }
  async function refresh(){setLoading(true);setError("");try{await load();}catch(e){setError(e instanceof Error?e.message:"Erro ao carregar.");}finally{setLoading(false);}}
  useEffect(()=>{if(user)void refresh();},[user?.id]);
  useEffect(()=>{const channel=supabase.channel("agape-spiritual-community").on("postgres_changes",{event:"*",schema:"public",table:"edifying_posts"},()=>void load()).on("postgres_changes",{event:"*",schema:"public",table:"prayer_rooms"},()=>void load()).on("postgres_changes",{event:"*",schema:"public",table:"prayer_room_members"},()=>void load()).on("postgres_changes",{event:"*",schema:"public",table:"prayer_requests"},()=>void load()).subscribe();return()=>{void supabase.removeChannel(channel);};},[user?.id]);
  async function publishPrayer(e:FormEvent){e.preventDefault();if(!user||body.trim().length<3||busy)return;setBusy(true);setError("");setNotice("");const {error:err}=await (supabase.from("prayer_requests" as any) as any).insert({user_id:user.id,body:body.trim()});if(err)setError("Não foi possível publicar o pedido. Tenta novamente.");else{setBody("");setNotice("O teu pedido foi partilhado com a comunidade.");await load();}setBusy(false);}
- async function publishWord(e:FormEvent){e.preventDefault();if(!user||body.trim().length<3||busy)return;setBusy(true);setError("");setNotice("");const {error:err}=await (supabase.from("edifying_posts" as any) as any).insert({user_id:user.id,kind,body:body.trim(),scripture_reference:kind==="scripture"?reference.trim()||null:null});if(err)setError("Não foi possível publicar. Confirma se a migração da Palavra que Edifica foi aplicada.");else{setBody("");setReference("");setNotice("A tua contribuição já está a edificar a comunidade.");await load();}setBusy(false);}
+ async function publishWord(e:FormEvent){e.preventDefault();if(!user||body.trim().length<3||busy)return;setBusy(true);setError("");setNotice("");const {error:err}=await (supabase.from("edifying_posts" as any) as any).insert({user_id:user.id,kind,body:body.trim(),scripture_reference:kind==="scripture"?reference.trim()||null:null});if(err)setError("Esta partilha ainda não está disponível. Podes continuar a publicar e acompanhar pedidos de oração.");else{setBody("");setReference("");setNotice("A tua contribuição já está a edificar a comunidade.");await load();}setBusy(false);}
  async function toggle(item:Prayer){if(!user||busy)return;setBusy(true);setError("");const result=supported.includes(item.id)?await (supabase.from("prayer_supports" as any) as any).delete().eq("prayer_request_id",item.id).eq("user_id",user.id):await (supabase.from("prayer_supports" as any) as any).insert({prayer_request_id:item.id,user_id:user.id});if(result.error)setError("Não foi possível actualizar o apoio de oração.");else await load();setBusy(false);}
  async function markAnswered(item:Prayer){if(!user||item.user_id!==user.id||busy)return;setBusy(true);const {error:err}=await (supabase.from("prayer_requests" as any) as any).update({is_answered:!item.is_answered}).eq("id",item.id).eq("user_id",user.id);if(err)setError("Não foi possível actualizar o pedido.");else await load();setBusy(false);}
  async function removePrayer(item:Prayer){if(!user||item.user_id!==user.id||busy||!window.confirm("Eliminar este pedido de oração?"))return;setBusy(true);const {error:err}=await (supabase.from("prayer_requests" as any) as any).delete().eq("id",item.id).eq("user_id",user.id);if(err)setError("Não foi possível eliminar o pedido.");else await load();setBusy(false);}
  async function removeWord(item:Edifying){if(!user||item.user_id!==user.id||busy||!window.confirm("Eliminar esta contribuição?"))return;setBusy(true);const {error:err}=await (supabase.from("edifying_posts" as any) as any).delete().eq("id",item.id).eq("user_id",user.id);if(err)setError("Não foi possível eliminar a contribuição.");else await load();setBusy(false);}
- async function createRoom(e:FormEvent){e.preventDefault();if(!user||roomTitle.trim().length<3||busy)return;setBusy(true);setError("");const {error:err}=await (supabase.from("prayer_rooms" as any) as any).insert({host_id:user.id,title:roomTitle.trim(),description:roomDescription.trim(),starts_at:roomDate?new Date(roomDate).toISOString():new Date().toISOString(),status:"open"});if(err)setError("Não foi possível criar a sala de oração.");else{setRoomTitle("");setRoomDescription("");setRoomDate("");setShowRoomForm(false);await load();setNotice("Sala de oração criada. Partilha o encontro com a comunidade.");}setBusy(false);}
+ async function createRoom(e:FormEvent){e.preventDefault();if(!user||roomTitle.trim().length<3||busy)return;setBusy(true);setError("");const {error:err}=await (supabase.from("prayer_rooms" as any) as any).insert({host_id:user.id,title:roomTitle.trim(),description:roomDescription.trim(),starts_at:roomDate?new Date(roomDate).toISOString():new Date().toISOString(),status:"open"});if(err)setError("A criação de salas ainda não está disponível nesta versão. Os pedidos de oração continuam activos.");else{setRoomTitle("");setRoomDescription("");setRoomDate("");setShowRoomForm(false);await load();setNotice("Sala de oração criada. Partilha o encontro com a comunidade.");}setBusy(false);}
  async function toggleRoom(room:Room){if(!user||busy||room.status==="ended")return;setBusy(true);setError("");const mine=roomMembers.find(x=>x.room_id===room.id&&x.user_id===user.id);let result:any;if(mine&&!mine.left_at){result=await (supabase.from("prayer_room_members" as any) as any).update({left_at:new Date().toISOString()}).eq("room_id",room.id).eq("user_id",user.id);}else if(mine){result=await (supabase.from("prayer_room_members" as any) as any).update({joined_at:new Date().toISOString(),left_at:null}).eq("room_id",room.id).eq("user_id",user.id);}else{result=await (supabase.from("prayer_room_members" as any) as any).insert({room_id:room.id,user_id:user.id});}if(result.error)setError("Não foi possível actualizar a tua participação.");else await load();setBusy(false);}
  async function endRoom(room:Room){if(!user||room.host_id!==user.id||busy)return;setBusy(true);const {error:err}=await (supabase.from("prayer_rooms" as any) as any).update({status:"ended"}).eq("id",room.id).eq("host_id",user.id);if(err)setError("Não foi possível encerrar a sala.");else await load();setBusy(false);}
  const myRequests=items.filter(item=>item.user_id===user?.id);const peoplePrayingForMe=myRequests.reduce((total,item)=>total+(counts[item.id]??0),0);
