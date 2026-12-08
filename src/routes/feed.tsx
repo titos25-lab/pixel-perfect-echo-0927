@@ -1,4 +1,4 @@
-import {createFileRoute,redirect,Link,useRouterState,useNavigate} from "@tanstack/react-router";
+import {createFileRoute,Link,useRouterState,useNavigate} from "@tanstack/react-router";
 import {useEffect,useState,type FormEvent,type ChangeEvent} from "react";
 import {Heart,MessageCircle,Send,Newspaper,ImagePlus,X,RefreshCw,Trash2,Compass,Plus,Camera} from "lucide-react";
 import {Button} from "@/components/ui/button";
@@ -9,7 +9,7 @@ import {useAuth} from "@/features/account/auth-context";
 import {StoriesExperience} from "@/features/agape/stories-experience";
 import {canPublish,feedPhotoError,feedStoragePath,feedPhotoBucket} from "@/features/agape/feed-data";
 
-export const Route=createFileRoute("/feed")({ssr:false,beforeLoad:async()=>{try{const {data,error}=await supabase.auth.getUser();if(error||!data.user)throw redirect({to:"/auth"});}catch(error){if(error&&typeof error==="object"&&"to" in error)throw error;console.error("[Ágape Feed] Não foi possível validar a sessão:",error);throw redirect({to:"/auth"});}},head:()=>({meta:[{title:"Feed — Ágape"},{name:"description",content:"Fotografias, conversas e publicações da comunidade Ágape."},{property:"og:title",content:"Feed — Ágape"},{property:"og:description",content:"Partilha momentos e acompanha a comunidade Ágape."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),component:Feed});
+export const Route=createFileRoute("/feed")({ssr:false,head:()=>({meta:[{title:"Feed — Ágape"},{name:"description",content:"Fotografias, conversas e publicações da comunidade Ágape."},{property:"og:title",content:"Feed — Ágape"},{property:"og:description",content:"Partilha momentos e acompanha a comunidade Ágape."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),component:Feed});
 type Post={id:string;author_id:string;body:string;image_url:string|null;created_at:string;photoUrl?:string|null};
 type Member={user_id:string;display_name:string;denomination:string;photo_path:string|null};
 type Comment={id:string;post_id:string;author_id:string;body:string;created_at:string};
@@ -18,7 +18,7 @@ type CouplePost={id:string;couple_label:string;body:string;created_at:string};
 function Feed(){
  const composerHash=useRouterState({select:state=>state.location.hash});
  const navigate=useNavigate();
- const {user}=useAuth();
+ const {user,loading:authLoading}=useAuth();
  const [posts,setPosts]=useState<Post[]>([]);
  const [couplePosts,setCouplePosts]=useState<CouplePost[]>([]);
  const [members,setMembers]=useState<Record<string,Member>>({});
@@ -148,6 +148,8 @@ function Feed(){
   setActionBusy(post.id);setError("");try{const {error}=await supabase.from("posts").delete().eq("id",post.id).eq("author_id",user.id);if(error)throw error;const path=feedStoragePath(post.image_url);if(path)await supabase.storage.from(feedPhotoBucket).remove([path]);setNotice("Publicação removida.");await load();}catch{setError("Não foi possível remover a publicação.");}finally{setActionBusy("");}
  }
  useEffect(()=>{if(composerHash==="composer")setComposerOpen(true);},[composerHash]);
+ useEffect(()=>{if(!authLoading&&!user)void navigate({to:"/auth",replace:true});},[authLoading,user?.id,navigate]);
+ if(authLoading||!user)return <section className="container mx-auto social-feed px-4 pb-24"><div className="py-16 text-center text-sm text-muted-foreground">A verificar a sessão…</div></section>;
  return <section className="container mx-auto social-feed px-4 pb-24">
   <div className="mb-4 flex items-center justify-between gap-3"><div><h1 className="social-feed-title">Para ti</h1></div><div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to="/descobrir"><Compass size={16}/> Pessoas</Link></Button><Button variant="outline" size="icon" aria-label="Actualizar feed" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={17} className={loading?"animate-spin motion-reduce:animate-none":""}/></Button></div></div>
   <StoriesExperience compact/>
