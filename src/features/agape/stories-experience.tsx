@@ -7,7 +7,7 @@ import {ImageEditor} from "@/components/media/image-editor";
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
-import {activeStories, storyBucket, storyFileError, storyImageTypes, storyVideoTypes, storyMusicTypes, type Story} from "./stories-data";
+import {activeStories, storyBucket, storyFileError, storyImageTypes, storyVideoTypes, type Story} from "./stories-data";
 import {StoryMusicSelector, type MusicTrack} from "./music-selector";
 
 function usePreview(file: File | null) {
