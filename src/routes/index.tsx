@@ -19,16 +19,16 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Ágape — Relacionamentos cristãos com propósito" },
-      { property: "og:title", content: "Ágape — Relacionamentos cristãos com propósito" },
-      { property: "og:description", content: "Conhece cristãos solteiros e constrói conexões com fé, respeito e propósito." },
+      { title: "Ágape — Unindo pessoas com propósito" },
+      { property: "og:title", content: "Ágape — Unindo pessoas com propósito" },
+      { property: "og:description", content: "Faz parte de uma comunidade cristã que aproxima pessoas, fortalece amizades e promove conexões com fé, respeito e propósito." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:image", content: "https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=1000&q=85" },
       { name: "twitter:image", content: "https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=1000&q=85" },
       {
         name: "description",
-        content: "Conhece cristãos solteiros e constrói conexões com fé, respeito e propósito.",
+        content: "Faz parte de uma comunidade cristã que aproxima pessoas, fortalece amizades e promove conexões com fé, respeito e propósito.",
       },
     ],
   }),
@@ -44,10 +44,10 @@ function Home() {
             <Heart size={14} fill="currentColor" /> Fé. Conexão. Propósito.
           </div>
           <h1 className="mt-6 text-4xl font-semibold leading-[1.12] tracking-tight sm:text-5xl lg:text-6xl">
-            O amor começa com <span className="text-blue-700">propósito.</span>
+            Unindo pessoas com <span className="text-blue-700">propósito.</span>
           </h1>
           <p className="mt-5 max-w-md text-base leading-7 text-muted-foreground sm:text-lg">
-            Conhece cristãos solteiros, partilha os teus valores e deixa novas histórias começarem com respeito e intenção.
+            Uma comunidade cristã para criar amizades, fortalecer a fé, partilhar experiências e construir relações com respeito, união e propósito.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Button size="lg" asChild>
