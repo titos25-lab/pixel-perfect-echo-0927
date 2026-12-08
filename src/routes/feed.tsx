@@ -148,7 +148,7 @@ function Feed(){
   setActionBusy(post.id);setError("");try{const {error}=await supabase.from("posts").delete().eq("id",post.id).eq("author_id",user.id);if(error)throw error;const path=feedStoragePath(post.image_url);if(path)await supabase.storage.from(feedPhotoBucket).remove([path]);setNotice("Publicação removida.");await load();}catch{setError("Não foi possível remover a publicação.");}finally{setActionBusy("");}
  }
  useEffect(()=>{if(composerHash==="composer")setComposerOpen(true);},[composerHash]);
- useEffect(()=>{if(!authLoading&&!user)void navigate({to:"/auth",replace:true});},[authLoading,user?.id,navigate]);
+ useEffect(()=>{if(!authLoading&&!user)void navigate({to:"/auth",search:{mode:"register"},replace:true});},[authLoading,user?.id,navigate]);
  if(authLoading||!user)return <section className="container mx-auto social-feed px-4 pb-24"><div className="py-16 text-center text-sm text-muted-foreground">A verificar a sessão…</div></section>;
  return <section className="container mx-auto social-feed px-4 pb-24">
   <div className="mb-4 flex items-center justify-between gap-3"><div><h1 className="social-feed-title">Para ti</h1></div><div className="flex gap-2"><Button variant="outline" size="sm" asChild><Link to="/descobrir"><Compass size={16}/> Pessoas</Link></Button><Button variant="outline" size="icon" aria-label="Actualizar feed" disabled={loading} onClick={()=>void refresh()}><RefreshCw size={17} className={loading?"animate-spin motion-reduce:animate-none":""}/></Button></div></div>
