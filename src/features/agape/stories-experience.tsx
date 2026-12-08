@@ -124,7 +124,7 @@ export function StoriesExperience({compact = false}: {compact?: boolean}) {
     {notice && <p role="status" className="mt-3 text-sm text-positive">{notice}</p>}
     <StoryComposer open={creating} onClose={() => setCreating(false)} onPublished={() => {setCreating(false); setNotice("Story publicado. Disponível durante 24 horas."); void load();}}/>
     <Dialog open={Boolean(current)} onOpenChange={open => {if (!open) setSelected(null);}}>
-      <DialogContent className="story-dialog" aria-describedby={undefined}>
+      <DialogContent className="story-dialog !fixed !inset-0 !left-0 !top-0 !right-0 !bottom-0 !m-0 !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !transform-none !rounded-none !p-0 !border-0 !grid-cols-1 !gap-0 !overflow-hidden !animate-none" aria-describedby={undefined}>
         {current && <>
           <DialogTitle className="sr-only">Story de {current.name}</DialogTitle>
           <StoryPlayback key={current.id} story={current} onNext={() => navigate(1)} onPrevious={() => navigate(-1)}>
