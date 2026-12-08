@@ -481,3 +481,16 @@ h1,h2,h3,.agape-brand { letter-spacing:0; }
 .reels-empty{display:grid;min-height:300px;place-content:center;justify-items:center;gap:10px;text-align:center;color:#64748b}.reels-empty h2{font-size:18px;font-weight:750;color:#0f172a}
 .reels-error{margin:10px 0;padding:10px;border-radius:9px;background:#fef2f2;color:#b91c1c;font-size:12px}
 @media(max-width:640px){.agape-music-sheet{margin:0 -3px;padding:12px;border-radius:15px}.agape-music-results{max-height:195px}.reels-page{padding:10px 0}.reels-heading{padding:0 14px}.reels-viewport{height:calc(100dvh - 138px);min-height:430px;border-radius:0}.reel-screen{min-height:430px}.reel-video{object-fit:cover}}
+
+
+/* Feed photos: use the full post width without shrinking portrait images to fit a height cap. */
+.feed-post > img {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+}
