@@ -219,7 +219,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   }
   return <Dialog open={open && !editingFile} onOpenChange={value => {if (!value && !busy) onClose();}}><DialogContent className="story-composer-dialog max-h-[90dvh] w-[calc(100%-24px)] overflow-y-auto rounded-lg">
     <DialogTitle>Criar Story</DialogTitle><DialogDescription>Disponível durante 24 horas.</DialogDescription>
-    {editingFile&&<ImageEditor file={editingFile} onCancel={()=>setEditingFile(null)} onSave={edited=>{setFile(edited);setEditingFile(null);setSelectedTrack(null);}}/>}<form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
+    <form onSubmit={publish} className="grid gap-4"><fieldset disabled={busy} className="grid min-w-0 gap-4">
       {preview && <div className="relative bg-muted">{file?.type.startsWith("video/") ? <video src={preview} controls muted={Boolean(selectedTrack)} className="max-h-52 w-full object-contain"/> : <img src={preview} alt="Pré-visualização do Story" className="max-h-52 w-full object-contain"/>}<Button type="button" variant="secondary" size="icon" className="absolute right-2 top-2" aria-label="Remover ficheiro" onClick={() => setFile(null)}><X size={16}/></Button></div>}
       <Button type="button" variant="outline" asChild><label className="cursor-pointer"><Camera size={18}/>{file ? "Escolher outro ficheiro da galeria" : "Escolher da galeria"}<input aria-label="Escolher fotografia ou vídeo da galeria" className="sr-only" type="file" accept={[...storyImageTypes, ...storyVideoTypes].join(",")} onChange={event => choose(event)}/></label></Button>
       <textarea aria-label="Legenda do Story" placeholder="Adiciona uma legenda…" value={caption} onChange={event => setCaption(event.target.value)} maxLength={500} rows={2} className="w-full rounded-md border bg-background p-3 text-sm"/>
@@ -228,5 +228,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={!file || busy}>{busy ? "A publicar…" : "Partilhar Story"}</Button>
     </fieldset></form>
-  </DialogContent></Dialog>;
+  </DialogContent></Dialog>
+  {editingFile&&<ImageEditor file={editingFile} onCancel={()=>setEditingFile(null)} onSave={edited=>{setFile(edited);setEditingFile(null);setSelectedTrack(null);setError("");}}/>}
+  </>;
 }
