@@ -175,7 +175,7 @@ function StoryComposer({open, onClose, onPublished}: {open: boolean; onClose: ()
   const voiceChunks=useRef<Blob[]>([]);
   const voiceStarted=useRef(0);
   const [musicQuery,setMusicQuery]=useState("");
-  const [musicTracks,setMusicTracks]=useState<Array<{id:string;title:string;artist:string;permalink_url:string;artwork_url:string|null;duration:number;access:string}>>([]);
+  const [musicTracks,setMusicTracks]=useState<Array<{id:string;title:string;artist:string;preview_url:string;artwork_url:string|null;duration:number;access:string}>>([]);
   const [selectedTrack,setSelectedTrack]=useState<MusicTrack|null>(null);
   const [musicStart,setMusicStart]=useState(0); const [musicEnd,setMusicEnd]=useState(15); const [musicDuration,setMusicDuration]=useState(0); const [musicVolume,setMusicVolume]=useState(75);
   const [searchingMusic,setSearchingMusic]=useState(false);
