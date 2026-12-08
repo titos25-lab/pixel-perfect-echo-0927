@@ -16,7 +16,7 @@ type RoomMember={room_id:string;user_id:string;left_at:string|null};
 type Tab="all"|"scripture"|"wisdom"|"encouragement"|"prayer"|"rooms";
 function PrayerWall(){
  const {user}=useAuth();
- const [tab,setTab]=useState<Tab>("all");
+ const [tab,setTab]=useState<Tab>("prayer");
  const [items,setItems]=useState<Prayer[]>([]);
  const [posts,setPosts]=useState<Edifying[]>([]);
  const [rooms,setRooms]=useState<Room[]>([]);
@@ -78,7 +78,7 @@ function PrayerWall(){
  const wordLabel=(k:Edifying["kind"])=>k==="scripture"?"Palavra bíblica":k==="wisdom"?"Sabedoria":"Encorajamento";
  const avatar=(id:string)=>{const p=members[id];return <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 font-semibold text-blue-900">{p?.photo_path?<img src={supabase.storage.from("agape-member-photos").getPublicUrl(p.photo_path).data.publicUrl} alt="" className="size-full object-cover"/>:(p?.display_name??"M").slice(0,1).toUpperCase()}</div>;};
  return <section className="container mx-auto max-w-3xl px-4 pb-24 pt-7">
-  <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">Ágape · Fé e Comunidade</p><h1 className="mt-1 text-3xl font-semibold">Palavra que Edifica</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Um espaço para fortalecer a fé, partilhar sabedoria e caminhar juntos em oração.</p></div>
+  <div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">Ágape · Fé e Comunidade</p><h1 className="mt-1 text-3xl font-semibold">Espaço de Oração</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Partilha o que está no teu coração. Aqui, a comunidade caminha contigo em oração, fé e esperança.</p></div>
   <div className="mb-6 overflow-hidden rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-5 sm:p-7">
    <div className="flex items-center justify-between"><span className="rounded-full bg-blue-100 px-3 py-1 text-[10px] font-bold tracking-wider text-blue-800">PALAVRA DO DIA</span><BookOpen className="text-blue-700" size={24}/></div>
    <p className="mt-4 text-xs font-semibold uppercase tracking-widest text-blue-700">Filipenses 4:13</p><h2 className="mt-2 max-w-xl text-2xl font-bold leading-snug text-blue-950">“Tudo posso naquele que me fortalece.”</h2><p className="mt-3 max-w-xl text-sm leading-6 text-slate-600">Mesmo nos dias difíceis, lembra-te de que não caminhas sozinho. A força para continuar também nasce da fé, da esperança e da confiança em Deus.</p>
@@ -90,13 +90,13 @@ function PrayerWall(){
    <button type="button" onClick={()=>setTab("rooms")} className="rounded-2xl border bg-card p-3 text-left hover:border-blue-300"><Users className="mb-2 text-indigo-700" size={20}/><span className="block text-xs font-semibold">Sala de oração</span><span className="text-[10px] text-muted-foreground">Orar juntos</span></button>
   </div>
   <div className="mb-5 flex gap-2 overflow-x-auto pb-2">{([{id:"all",label:"Tudo"},{id:"scripture",label:"Bíblia"},{id:"wisdom",label:"Sabedoria"},{id:"encouragement",label:"Encorajamento"},{id:"prayer",label:"Pedidos de oração"},{id:"rooms",label:"Salas de oração"}] as {id:Tab;label:string}[]).map(x=><button key={x.id} type="button" onClick={()=>setTab(x.id)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${tab===x.id?"border-blue-700 bg-blue-700 text-white":"bg-card text-muted-foreground hover:border-blue-300"}`}>{x.label}</button>)}</div>
-  {tab!=="rooms"&&<div className="mb-6 rounded-2xl border bg-card p-4 shadow-sm">
-   <div className="mb-3 flex items-center gap-2"><HandHeart className="text-blue-700" size={20}/><div><p className="text-sm font-semibold">Partilha algo que edifica</p><p className="text-xs text-muted-foreground">A tua palavra pode fortalecer alguém.</p></div></div>
+  {tab!=="rooms"&&<div className="mb-6 rounded-3xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
+   <div className="mb-3 flex items-center gap-2"><HandHeart className="text-blue-700" size={20}/><div><p className="text-sm font-semibold">{tab==="prayer"?"O que gostarias que a comunidade apresentasse a Deus?":"Partilha algo que edifica"}</p><p className="text-xs text-muted-foreground">{tab==="prayer"?"Escreve o teu pedido com a liberdade e o cuidado que desejares.":"A tua palavra pode fortalecer alguém."}</p></div></div>
    <form onSubmit={tab==="prayer"?publishPrayer:publishWord}>
     {tab!=="prayer"&&<div className="mb-3 flex flex-wrap gap-2">{([{id:"scripture",label:"Versículo bíblico"},{id:"wisdom",label:"Sabedoria"},{id:"encouragement",label:"Encorajamento"}] as {id:Edifying["kind"];label:string}[]).map(x=><button key={x.id} type="button" onClick={()=>setKind(x.id)} className={`rounded-full border px-3 py-1.5 text-xs ${kind===x.id?"border-blue-700 bg-blue-50 text-blue-800":"text-muted-foreground"}`}>{x.label}</button>)}</div>}
     {tab==="prayer"?<label className="mb-2 block text-sm font-medium">Pedido de oração</label>:kind==="scripture"?<label className="mb-2 block text-sm font-medium">Partilha um versículo ou reflexão bíblica</label>:kind==="wisdom"?<label className="mb-2 block text-sm font-medium">Partilha uma frase ou ensinamento sábio</label>:<label className="mb-2 block text-sm font-medium">Deixa uma mensagem de encorajamento</label>}
     {kind==="scripture"&&tab!=="prayer"&&<Input value={reference} onChange={e=>setReference(e.target.value)} maxLength={100} placeholder="Referência bíblica (ex.: Salmos 23:1)" className="mb-2"/>}
-    <Textarea value={body} onChange={e=>setBody(e.target.value)} maxLength={1800} rows={3} placeholder={tab==="prayer"?"Escreve o teu pedido de oração…":"Escreve uma palavra que possa fortalecer alguém…"} className="resize-y"/>
+    <Textarea value={body} onChange={e=>setBody(e.target.value)} maxLength={1800} rows={3} placeholder={tab==="prayer"?"Ex.: Peço oração pela minha família, saúde, trabalho ou por uma decisão importante…":"Escreve uma palavra que possa fortalecer alguém…"} className="resize-y"/>
     <div className="mt-3 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{body.length}/1800</span><Button type="submit" disabled={busy||body.trim().length<3}>{busy?"A publicar…":tab==="prayer"?"Partilhar pedido":"Partilhar palavra"}</Button></div>
    </form>
   </div>}
