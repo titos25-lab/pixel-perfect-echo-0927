@@ -53,6 +53,10 @@ $$;
 revoke all on function public.agape_start_direct_conversation(uuid, text) from public, anon;
 grant execute on function public.agape_start_direct_conversation(uuid, text) to authenticated;
 
+-- Remover os triggers antigos para evitar notificações duplicadas de pedido.
+drop trigger if exists agape_connection_insert_notification on public.connection_requests;
+drop trigger if exists agape_connection_update_notification on public.connection_requests;
+
 -- Pedidos directos já nascem aceites e não devem gerar uma notificação de pedido.
 create or replace function public.agape_notify_connection()
 returns trigger
