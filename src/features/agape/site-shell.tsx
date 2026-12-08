@@ -21,6 +21,33 @@ function useUnreadNotifications(userId?: string) {
   return count;
 }
 
+function useUnreadMessages(userId?: string) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!userId) { setCount(0); return; }
+    let alive = true;
+    const refresh = async () => {
+      const { data: conversations, error: conversationsError } = await supabase
+        .from("connection_requests").select("id")
+        .eq("status", "accepted").or("sender_id.eq." + userId + ",receiver_id.eq." + userId);
+      if (conversationsError || !alive) return;
+      const ids = (conversations ?? []).map(item => item.id);
+      if (!ids.length) { setCount(0); return; }
+      const { count: unreadCount, error } = await supabase.from("messages")
+        .select("id", { count: "exact", head: true })
+        .in("request_id", ids).neq("sender_id", userId).is("read_at", null);
+      if (alive && !error) setCount(unreadCount ?? 0);
+    };
+    void refresh();
+    const channel = supabase.channel("agape-unread-messages-" + userId + "-" + crypto.randomUUID())
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => { void refresh(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "connection_requests" }, () => { void refresh(); })
+      .subscribe();
+    return () => { alive = false; void supabase.removeChannel(channel); };
+  }, [userId]);
+  return count;
+}
+
 export function Logo() {
   return <Link to="/" className="agape-brand" aria-label="Ágape — início"><span className="agape-brand-mark"><Heart size={19} fill="currentColor" /></span><span>ágape</span></Link>;
 }
@@ -28,6 +55,7 @@ export function Logo() {
 export function Header() {
   const { user } = useAuth();
   const unread = useUnreadNotifications(user?.id);
+  const unreadMessages = useUnreadMessages(user?.id);
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: state => state.location.pathname });
   const links = [
@@ -47,7 +75,7 @@ export function Header() {
         {user ? <>
           <Link to="/descobrir" className="agape-icon-action" aria-label="Pesquisar"><Search size={19} /></Link>
           <Link to="/notificacoes" className="agape-icon-action agape-notification-action" aria-label="Notificações"><Bell size={19} />{unread > 0 && <span>{unread > 9 ? "9+" : unread}</span>}</Link>
-          <Link to="/mensagens" className="agape-icon-action" aria-label="Mensagens"><MessageCircle size={19} /></Link>
+          <Link to="/mensagens" className="agape-icon-action agape-notification-action" aria-label={unreadMessages ? "Mensagens, " + unreadMessages + " por ler" : "Mensagens"}><MessageCircle size={19} />{unreadMessages > 0 && <span>{unreadMessages > 9 ? "9+" : unreadMessages}</span>}</Link>
           <Button variant="ghost" size="icon" className="agape-menu-toggle" onClick={() => setOpen(!open)} aria-label="Abrir menu">{open ? <X size={21} /> : <Menu size={21} />}</Button>
         </> : <Button size="sm" asChild><Link to="/auth">Entrar <LogIn size={16} /></Link></Button>}
       </div>
@@ -64,6 +92,7 @@ export function Footer() {
 
 export function BottomNavigation() {
   const { user } = useAuth();
+  const unreadMessages = useUnreadMessages(user?.id);
   const pathname = useRouterState({ select: state => state.location.pathname });
   if (!user || pathname === "/mensagens") return null;
   const items = [
@@ -79,7 +108,7 @@ export function BottomNavigation() {
       const active = pathname === item.to || pathname.startsWith(item.to + "/");
       const Icon = item.icon;
       return <Link key={item.label} to={item.to} {...(item.primary ? {hash: "composer"} : {})} aria-label={item.label} aria-current={active && !item.primary ? "page" : undefined} className={"agape-bottom-item " + (item.primary ? "is-publish" : active ? "is-active" : "")}>
-        <span className="agape-bottom-icon"><Icon size={item.primary ? 23 : 21} strokeWidth={active ? 2.5 : 1.8} /></span><span>{item.label}</span>
+        <span className="agape-bottom-icon"><Icon size={item.primary ? 23 : 21} strokeWidth={active ? 2.5 : 1.8} />{item.label === "Chat" && unreadMessages > 0 && <span className="absolute -right-2 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white">{unreadMessages > 9 ? "9+" : unreadMessages}</span>}</span><span>{item.label}</span>
       </Link>;
     })}
   </nav>;
