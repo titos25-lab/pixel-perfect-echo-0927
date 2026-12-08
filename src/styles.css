@@ -305,7 +305,8 @@ button[class*="rounded-full"], a[class*="rounded-full"] { -webkit-tap-highlight-
 .story-player-media {
   position: absolute !important;
   inset: 0 !important;
-  display: block !important;
+  display: grid !important;
+  place-items: center !important;
   width: 100% !important;
   height: 100% !important;
   min-height: 0 !important;
@@ -313,12 +314,18 @@ button[class*="rounded-full"], a[class*="rounded-full"] { -webkit-tap-highlight-
   background: #080b12 !important;
 }
 .story-player-media img,.story-player-media video {
+  position: absolute !important;
+  inset: 0 !important;
   display: block !important;
   width: 100% !important;
   height: 100% !important;
-  max-height: none !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  min-width: 0 !important;
   min-height: 0 !important;
+  margin: auto !important;
   object-fit: contain !important;
+  object-position: 50% 50% !important;
   background: #080b12 !important;
 }
 .story-player-footer {
