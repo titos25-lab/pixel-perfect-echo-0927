@@ -3,13 +3,11 @@ import {Music2,Search,Check,Heart,TrendingUp,Sparkles,AudioLines} from "lucide-r
 import {Button} from "@/components/ui/button";
 
 export type MusicTrack={id:string;title:string;artist:string;preview_url:string;artwork_url:string|null;duration:number;access:string};
-type Props={tracks:MusicTrack[];selectedTrack:MusicTrack|null;query:string;searching:boolean;onQuery:(value:string)=>void;onSearch:(value:string)=>void;onSelect:(track:MusicTrack|null)=>void;audioFile:File|null;audioUrl:string;onAudio:(file:File|null)=>void;start:number;end:number;duration:number;onSegment:(start:number,end:number)=>void;onDuration:(duration:number)=>void;volume:number;onVolume:(volume:number)=>void};
+type Props={tracks:MusicTrack[];selectedTrack:MusicTrack|null;query:string;searching:boolean;onQuery:(value:string)=>void;onSearch:(value:string)=>void;onSelect:(track:MusicTrack|null)=>void};
 const categories=[{label:"Em alta",term:"trending gospel",icon:TrendingUp},{label:"Favoritas",term:"worship gospel",icon:Heart},{label:"Tendências",term:"viral amapiano",icon:Sparkles},{label:"Mood",term:"chill acoustic",icon:AudioLines}];
 const stamp=(n:number)=>{const s=Math.max(0,Math.floor(n));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
 export function StoryMusicSelector(p:Props){
  const [tab,setTab]=useState("Em alta");
- const setStart=(v:number)=>p.onSegment(Math.min(v,Math.max(0,p.end-1)),p.end);
- const setEnd=(v:number)=>p.onSegment(p.start,Math.max(v,p.start+1));
  return <section className="agape-music-sheet" aria-label="Seleccionar música">
   <div className="agape-music-grabber"/>
   <header className="flex items-center justify-between gap-3"><div><p className="text-base font-bold">Adicionar música</p><p className="text-xs text-muted-foreground">Escolhe a banda sonora do teu momento</p></div><Music2 className="text-blue-600" size={22}/></header>
@@ -20,7 +18,7 @@ export function StoryMusicSelector(p:Props){
    {!p.searching&&p.tracks.length===0&&<div className="p-5 text-center text-sm text-muted-foreground">Pesquisa por artista, música ou escolhe uma categoria.</div>}
    {p.tracks.map(track=><article className={"agape-track-row "+(p.selectedTrack?.id===track.id?"selected":"")} key={track.id}>
     <img src={track.artwork_url||undefined} alt="" loading="lazy"/><div className="min-w-0 flex-1"><strong>{track.title}</strong><span>{track.artist}</span><audio className="mt-1 h-7 w-full max-w-[190px]" controls preload="none" src={track.preview_url}/></div>
-    <Button type="button" size="sm" variant={p.selectedTrack?.id===track.id?"default":"outline"} onClick={()=>{p.onSelect(track);p.onAudio(null);}}>{p.selectedTrack?.id===track.id?<><Check size={14}/> Seleccionada</>:"Usar"}</Button>
+    <Button type="button" size="sm" variant={p.selectedTrack?.id===track.id?"default":"outline"} onClick={()=>p.onSelect(track)}>{p.selectedTrack?.id===track.id?<><Check size={14}/> Seleccionada</>:"Usar"}</Button>
    </article>)}
   </div>
   {p.selectedTrack&&<div className="agape-external-track"><img src={p.selectedTrack.artwork_url||undefined} alt=""/><div className="min-w-0 flex-1"><strong>{p.selectedTrack.title}</strong><span>{p.selectedTrack.artist}</span><small>Pré-escuta Apple Music</small></div><Button size="sm" variant="ghost" onClick={()=>p.onSelect(null)}>Remover</Button><audio className="mt-2 h-9 w-full" controls preload="none" src={p.selectedTrack.preview_url}/></div>}
