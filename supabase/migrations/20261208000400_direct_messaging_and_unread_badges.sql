@@ -40,7 +40,7 @@ begin
     end if;
     update public.connection_requests
       set status = 'accepted', updated_at = now()
-      where id = conversation_id and status <> 'accepted';
+      where id = conversation_id;
   end if;
 
   insert into public.messages(request_id, sender_id, body)
