@@ -74,7 +74,7 @@ function Messages(){
    if(memberError)throw new Error("Não foi possível carregar os perfis.");
    const map:Record<string,Person>={};(members??[]).forEach(p=>map[p.user_id]=p as Person);setPeople(map);
   }else setPeople({});
-  if(!selected){const first=list.find(r=>r.status==="accepted");if(first)setSelected(first.id);}
+  if(!selected||!list.some(r=>r.id===selected&&r.status==="accepted")){const first=list.find(r=>r.status==="accepted");setSelected(first?.id??"");}
  }
  useEffect(()=>{setLoading(true);void load().catch(e=>setError(e instanceof Error?e.message:"Erro ao abrir mensagens.")).finally(()=>setLoading(false));},[user?.id]);
 
