@@ -1,7 +1,7 @@
 export const chatMediaTypes = {
-  image: ["image/jpeg", "image/png", "image/webp"],
+  image: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"],
   audio: ["audio/webm", "audio/mp4", "audio/mpeg", "audio/ogg", "audio/wav", "audio/x-wav", "audio/x-m4a"],
-  video: ["video/mp4", "video/webm", "video/quicktime"],
+  video: ["video/mp4", "video/webm", "video/quicktime", "video/x-m4v"],
 };
 export type ChatMediaKind = keyof typeof chatMediaTypes;
 export function chatMediaKind(type: string): ChatMediaKind | null {

@@ -6,6 +6,8 @@ describe("Anexos das conversas", () => {
     expect(chatMediaKind("audio/webm;codecs=opus")).toBe("audio");
     expect(chatMediaKind("audio/mp4")).toBe("audio");
     expect(chatMediaKind("video/mp4")).toBe("video");
+    expect(chatMediaKind("video/quicktime")).toBe("video");
+    expect(chatMediaKind("video/x-m4v")).toBe("video");
     expect(chatMediaKind("application/pdf")).toBeNull();
   });
   it("aceita até 20 MB e rejeita anexos vazios ou acima do limite", () => {
