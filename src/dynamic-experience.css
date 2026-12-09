@@ -1,0 +1,150 @@
+/* ÁGAPE — global interaction, motion and mobile stability layer.
+   Additive styles only: existing components and visual identity remain intact. */
+:root {
+  --agape-motion-fast: 140ms;
+  --agape-motion-base: 220ms;
+  --agape-motion-slow: 320ms;
+  --agape-ease: cubic-bezier(.2,.75,.25,1);
+  --agape-focus: color-mix(in oklab, var(--primary) 68%, white);
+}
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  min-width: 320px;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+#root, body > div {
+  min-height: 100%;
+}
+main, section, article, form, nav, header, footer {
+  min-width: 0;
+}
+img, video, canvas, svg {
+  max-width: 100%;
+}
+img, video {
+  height: auto;
+}
+button, a, [role="button"], input, textarea, select {
+  -webkit-tap-highlight-color: transparent;
+}
+button, a, [role="button"] {
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 3px solid var(--agape-focus);
+  outline-offset: 2px;
+}
+button:disabled, [aria-disabled="true"] {
+  cursor: not-allowed;
+}
+button:not(:disabled), a, [role="button"] {
+  transition:
+    color var(--agape-motion-fast) var(--agape-ease),
+    background-color var(--agape-motion-fast) var(--agape-ease),
+    border-color var(--agape-motion-fast) var(--agape-ease),
+    box-shadow var(--agape-motion-base) var(--agape-ease),
+    transform var(--agape-motion-fast) var(--agape-ease),
+    opacity var(--agape-motion-fast) var(--agape-ease);
+}
+button:not(:disabled):active, [role="button"]:active {
+  transform: scale(.98);
+}
+a:active {
+  opacity: .82;
+}
+/* Keep horizontal carousels usable without allowing the whole page to drift. */
+.feed-stories, [data-horizontal-scroll], .stories-strip {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+.feed-stories, [data-horizontal-scroll] {
+  scrollbar-width: none;
+}
+.feed-stories::-webkit-scrollbar, [data-horizontal-scroll]::-webkit-scrollbar {
+  display: none;
+}
+/* Media should never force a card or viewport wider than its parent. */
+.feed-post, .feed-composer, .social-feed, .story-viewer,
+.message-list, .chat-panel, .profile-gallery {
+  min-width: 0;
+  max-width: 100%;
+}
+.feed-post img, .profile-gallery img, .story-viewer img,
+.story-viewer video {
+  max-width: 100%;
+}
+.feed-post, .feed-composer, .professional-card, .plan-card,
+.auth-panel, .account-main, .detail-info {
+  overflow-wrap: anywhere;
+}
+input, textarea, select {
+  max-width: 100%;
+  min-width: 0;
+}
+textarea {
+  field-sizing: content;
+}
+button:focus:not(:focus-visible), a:focus:not(:focus-visible) {
+  outline: none;
+}
+/* Native loading placeholders for components that opt into these classes. */
+.agape-skeleton {
+  position: relative;
+  overflow: hidden;
+  color: transparent !important;
+  background: var(--muted, #eef2f7) !important;
+  border-color: transparent !important;
+  pointer-events: none;
+}
+.agape-skeleton::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .62), transparent);
+  animation: agape-shimmer 1.25s infinite;
+}
+.agape-fade-in {
+  animation: agape-fade-in var(--agape-motion-slow) var(--agape-ease) both;
+}
+.agape-pop-in {
+  animation: agape-pop-in var(--agape-motion-base) var(--agape-ease) both;
+}
+@keyframes agape-shimmer {
+  to { transform: translateX(100%); }
+}
+@keyframes agape-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes agape-pop-in {
+  from { opacity: 0; transform: translateY(7px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 76px; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  .container { max-width: 100%; }
+  .social-feed { width: 100%; }
+  .feed-post { border-radius: 12px; }
+  .feed-post img { display: block; }
+  .site-header { padding-top: env(safe-area-inset-top); }
+  .mobile-nav { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  input, select, textarea { font-size: max(16px, 1em); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
