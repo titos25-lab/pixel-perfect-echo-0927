@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from "@/features/account/auth-context";
 import { Header, Footer, BottomNavigation } from "@/features/agape/site-shell";
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
+import "../dynamic-experience.css";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 function NotFoundComponent(){return <div className="flex min-h-screen items-center justify-center px-4"><div className="text-center"><h1 className="text-7xl font-bold">404</h1><h2 className="mt-4 text-xl font-semibold">Página não encontrada</h2><Link to="/" className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-primary-foreground">Voltar ao início</Link></div></div>;}
 function ErrorComponent({error,reset}:ErrorComponentProps){const router=useRouter();useEffect(()=>{reportLovableError(error,{boundary:"root"});},[error]);return <div className="flex min-h-screen items-center justify-center"><div className="text-center"><h1 className="text-xl font-semibold">Não foi possível abrir a página</h1><button className="mt-5 rounded bg-primary px-4 py-2 text-primary-foreground" onClick={()=>{router.invalidate();reset();}}>Tentar novamente</button></div></div>;}
