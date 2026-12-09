@@ -8,7 +8,7 @@ import {VoiceMessagePlayer} from "@/components/media/voice-message-player";
 import {supabase} from "@/integrations/supabase/client";
 import {useAuth} from "@/features/account/auth-context";
 import {useOnlinePresence,OnlineDot} from "@/hooks/use-online-presence";
-import {chatMediaKind,chatMediaError,chatMediaTypes,recordingMime} from "@/features/agape/chat-media";
+import {chatMediaKind,chatMediaError,chatMediaMime,chatMediaTypes,recordingMime} from "@/features/agape/chat-media";
 import {usePeerCall} from "@/hooks/use-peer-call";
 
 export const Route=createFileRoute("/mensagens")({ssr:false,beforeLoad:async()=>{const {data}=await supabase.auth.getUser();if(!data.user)throw redirect({to:"/auth"});},head:()=>({meta:[{title:"Mensagens — ÁGAPE"},{name:"description",content:"Conversas privadas entre membros da comunidade Ágape."},{property:"og:title",content:"Mensagens — Ágape"},{property:"og:description",content:"Partilha mensagens, fotografias, vídeos e notas de voz nas tuas conversas privadas."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}]}),component:Messages});
@@ -82,7 +82,20 @@ function Messages(){
  const partner=active?(active.sender_id===user?.id?active.receiver_id:active.sender_id):"";
  const partnerPerson=people[partner];
  const pending=requests.filter(r=>r.status==="pending"&&r.receiver_id===user?.id);
- const activeList=requests.filter(r=>r.status==="accepted").sort((a,b)=>new Date(latestByRequest[b.id]?.created_at??b.updated_at??b.created_at??0).getTime()-new Date(latestByRequest[a.id]?.created_at??a.updated_at??a.created_at??0).getTime());
+ const activeList=useMemo(()=>{
+  const byPartner=new Map<string,Req>();
+  for(const request of requests){
+   if(request.status!=="accepted")continue;
+   const otherId=request.sender_id===user?.id?request.receiver_id:request.sender_id;
+   const current=byPartner.get(otherId);
+   const activity=(item:Req)=>new Date(latestByRequest[item.id]?.created_at??item.updated_at??item.created_at??0).getTime();
+   if(!current||activity(request)>activity(current))byPartner.set(otherId,request);
+  }
+  return [...byPartner.values()].sort((a,b)=>
+   new Date(latestByRequest[b.id]?.created_at??b.updated_at??b.created_at??0).getTime()-
+   new Date(latestByRequest[a.id]?.created_at??a.updated_at??a.created_at??0).getTime()
+  );
+ },[requests,latestByRequest,user?.id]);
  const filtered=useMemo(()=>activeList.filter(r=>{
   const id=r.sender_id===user?.id?r.receiver_id:r.sender_id;
   return (people[id]?.display_name??"Membro Ágape").toLowerCase().includes(search.toLowerCase());
@@ -145,11 +158,11 @@ function Messages(){
  useEffect(()=>{if(!attachment){setPreviewUrl("");return;}const url=URL.createObjectURL(attachment);setPreviewUrl(url);return()=>URL.revokeObjectURL(url);},[attachment]);
  useEffect(()=>()=>{cancelledRecording.current=true;const recorder=recorderRef.current;if(recorder){recorder.onstop=null;if(recorder.state!=="inactive")recorder.stop();}streamRef.current?.getTracks().forEach(track=>track.stop());},[]);
  function cancelRecording(){recordingPress.current=false;cancelledRecording.current=true;stopRecording();}
- function chooseAttachment(file:File|null){if(!file)return;const issue=chatMediaError(file);if(issue){setError(issue);return;}setError("");const mime=file.type.toLowerCase();const isHeic=mime==="image/heic"||mime==="image/heif";if(chatMediaKind(file.type)==="image"&&!isHeic)setEditingPhoto(file);else setAttachment(file);}
+ function chooseAttachment(file:File|null){if(!file)return;const issue=chatMediaError(file);if(issue){setError(issue);return;}setError("");const kind=chatMediaKind(file.type,file.name);const ext=file.name.split(".").pop()?.toLowerCase();const isHeic=ext==="heic"||ext==="heif"||file.type.toLowerCase()==="image/heic"||file.type.toLowerCase()==="image/heif";if(kind==="image"&&!isHeic)setEditingPhoto(file);else setAttachment(file);}
  async function send(e:FormEvent){
   e.preventDefault();if(!active||!user||(!body.trim()&&!attachment)||busy||recording)return;
   if(attachment){const issue=chatMediaError(attachment);if(issue){setError(issue);return;}}
-  const text=body.trim()||(chatMediaKind(attachment?.type??"")==="audio"?"Mensagem de voz":chatMediaKind(attachment?.type??"")==="video"?"Vídeo":"Fotografia");
+  const text=body.trim()||(chatMediaKind(attachment?.type??"",attachment?.name??"")==="audio"?"Mensagem de voz":chatMediaKind(attachment?.type??"",attachment?.name??"")==="video"?"Vídeo":"Fotografia");
   setBusy(true);setError("");let mediaPath:string|null=null;let uploaded=false;
   // Keep chat available if the moderation Edge Function is temporarily unavailable.
   // Apply a conservative local safety check as a fallback; server moderation remains preferred.
@@ -177,11 +190,19 @@ function Messages(){
   try{
    let mediaType:"image"|"audio"|"video"|null=null;
    if(attachment){
-    mediaType=chatMediaKind(attachment.type);
+    mediaType=chatMediaKind(attachment.type,attachment.name);
     const ext=attachment.name.split(".").pop()?.toLowerCase()||(mediaType==="audio"?"webm":"jpg");
     mediaPath=user.id+"/"+crypto.randomUUID()+"."+ext;
-    const {error:uploadError}=await supabase.storage.from("agape-chat-media").upload(mediaPath,attachment,{contentType:attachment.type.split(";")[0],upsert:false});
-    if(uploadError)throw new Error("Não foi possível enviar o anexo. Verifica a ligação e tenta novamente.");
+    const contentType=chatMediaMime(attachment.type,attachment.name);
+    if(!contentType)throw new Error("Não foi possível identificar o formato do ficheiro. Guarda a fotografia como JPG ou PNG e tenta novamente.");
+    const {error:uploadError}=await supabase.storage.from("agape-chat-media").upload(mediaPath,attachment,{contentType,upsert:false});
+    if(uploadError){
+     const reason=uploadError.message.toLowerCase();
+     if(reason.includes("mime")||reason.includes("content-type"))throw new Error("O Supabase ainda não aceita este formato. Aplica a migração mais recente do armazenamento do chat.");
+     if(reason.includes("row-level security")||reason.includes("policy"))throw new Error("O Supabase bloqueou o acesso ao armazenamento do chat. Verifica as políticas de upload.");
+     if(reason.includes("payload")||reason.includes("size"))throw new Error("O ficheiro ultrapassa o limite de 20 MB.");
+     throw new Error("Falha ao carregar o anexo: "+uploadError.message);
+    }
     uploaded=true;
     const {error:insertError}=await supabase.from("messages").insert({request_id:active.id,sender_id:user.id,body:text,media_path:mediaPath,media_type:mediaType});
     if(insertError)throw new Error("Não foi possível enviar a mensagem.");
