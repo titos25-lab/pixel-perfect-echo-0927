@@ -674,3 +674,30 @@ pre, code, p, h1, h2, h3, label, span { overflow-wrap: anywhere; }
 }
 
 /* Reels must always be selected from the device gallery, never launch the camera. */
+
+
+/* Mobile photo editor: keep the complete editor above the fixed bottom navigation and allow native vertical scrolling on iOS. */
+@media (max-width: 767px) {
+  body:has(.image-editor-dialog) .agape-bottom-nav {
+    z-index: 40 !important;
+  }
+  .image-editor-dialog {
+    z-index: 100 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding-bottom: max(24px, env(safe-area-inset-bottom)) !important;
+  }
+  .image-editor-dialog > * {
+    flex: 0 0 auto;
+    min-height: max-content;
+  }
+  .image-editor-dialog [data-radix-dialog-close] {
+    z-index: 2;
+  }
+}
