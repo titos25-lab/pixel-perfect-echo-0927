@@ -701,3 +701,39 @@ pre, code, p, h1, h2, h3, label, span { overflow-wrap: anywhere; }
     z-index: 2;
   }
 }
+
+
+/* Shared mobile modal scrolling fix for photo editing and Reel publishing on iOS Safari. */
+@media (max-width: 767px) {
+  .image-editor-dialog,
+  .reel-composer-dialog {
+    position: fixed !important;
+    z-index: 120 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: calc(100vw - 20px) !important;
+    max-width: 32rem !important;
+    height: auto !important;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    min-height: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+    padding-bottom: max(24px, env(safe-area-inset-bottom)) !important;
+    transform: translate(-50%, -50%) !important;
+  }
+  .image-editor-dialog > *,
+  .reel-composer-dialog > * {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .image-editor-dialog [data-radix-dialog-close],
+  .reel-composer-dialog [data-radix-dialog-close] {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    align-self: flex-end;
+  }
+}
